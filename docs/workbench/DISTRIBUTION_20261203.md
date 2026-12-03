@@ -20,8 +20,10 @@ APK构建源码提交 `9fb99d300750c1a045fc651f93da706cbaba711c`。
 - `config/nginx.conf` 与 `config/publish.py`：静态服务和发布器。
 - `public/releases/<version>`：不可变APK、SHA256SUMS.txt和release.json。
 - `public/latest-android.json`：最后原子切换的当前版本清单，HTTP `no-store`。
-- 监听 `127.0.0.1:18880`；现有Cloudflare Tunnel使用 `api.grxynl.com` 的
-  `^/aiapp(/.*)?$` 路径规则，仅将该前缀交给本服务。
+- 下载源站监听 `127.0.0.1:18880`；现有Cloudflare Tunnel使用 `api.grxynl.com` 的
+  `^/aiapp(/.*)?$` 路径规则交给独立网关 `127.0.0.1:18882`，网关保留下载路径转发。
+- `public/web/` 托管浏览器客户端，公网路径 `/aiapp/web/`，构建时明确配置同一资源前缀。
+  AI团队、受保护管理页和私有中转见 [106部署回执](SERVER_20261203.md)。
 
 未改根域名占位页和stock.grxynl.com路由。Tunnel系统与用户配置都已同步，配置验证通过，
 服务active；原Stock网页外网200。下载容器只读挂载发布目录、uid1000、无额外能力，health为healthy。
@@ -75,5 +77,5 @@ APK构建源码提交 `9fb99d300750c1a045fc651f93da706cbaba711c`。
 
 此前调用Fork接口返回403 `Resource not accessible by personal access token`。
 2026-12-03用户已创建 <https://github.com/grxynl/DS-Bot>，已验证远端并设置为origin，官方upstream保留。
-本机Git尚无GitHub凭据，非交互推送未通过；完成Git Credential Manager授权后再推送
-`codex/ai-project-workbench`。下载与更新服务已上线，不依赖Git推送认证。
+用户随后完成GitHub授权，产品分支 `codex/ai-project-workbench` 已成功推送。
+下载与更新服务不依赖Git推送认证。

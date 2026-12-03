@@ -2,12 +2,27 @@
 
 基于 DS Bot v0.4.5 的独立产品分支。移动端使用 React Native / Expo，电脑端保留
 DS Bot 的模型、Codex CLI / DSH、群聊、审批、定时任务、通知与加密配对。
-业务项目入口不依赖执行电脑在线；AI 执行需要该电脑运行。
+业务项目入口不依赖执行电脑在线；AI 执行需要选中的执行主机运行。
+主团队已部署在192.168.0.106，模型走该服务器的Magpie；Windows团队独立保留。
 
 [本次交付、实际验证和待配置项](DELIVERY_20261203.md)。
 [外网下载与更新服务](DISTRIBUTION_20261203.md)：已上线 <https://api.grxynl.com/aiapp/>。
+[106服务器团队、Magpie与私有中转](SERVER_20261203.md)。
 
-## 开始使用
+## 使用106服务器团队
+
+1. 从下载页安装0.4.2。此次服务器配对修复无需重装APK。
+2. 在106的受保护管理页打开“设置 → 连接 → 手机 → 显示二维码”，手机从
+   “我的 → 添加或切换电脑”扫码。主机名称为 `ai-workbench-106`，当前Bot为“106 助手”。
+   首次配对成功后会保存身份，以后打开App自动重连。
+3. 这支团队的中转是 `wss://api.grxynl.com/aiapp/v1/link`，由二维码携带，不要填下载页地址。
+   管理页为 `https://api.grxynl.com/aiapp/console/`，需要DSH的登录会话，匿名返回401。
+4. 浏览器客户端在 <https://api.grxynl.com/aiapp/web/>；从管理页选择“在浏览器中打开”或
+   “复制浏览器链接”配对。手机码与浏览器码用途不同。配对链接属于短期凭据，不要公开。
+5. 当前默认模型为 `Magpie · group/group`。手机关闭不影响服务器上的任务运行。
+   业务只读凭据、项目绑定与实际每日巡检任务仍需配置，尚未产出生产巡检报告。
+
+## 可选：连接Windows电脑
 
 1. 在仓库 `link`、`mobile` 目录分别运行 `npm ci`。
 2. 在PowerShell 7中运行 `./scripts/workbench/start.ps1`，首次准备可以加 `-PrepareOnly`。
@@ -19,8 +34,9 @@ DS Bot 的模型、Codex CLI / DSH、群聊、审批、定时任务、通知与�
 4. 电脑DS Bot打开“设置 → 连接 → 手机”，点击“开启并配对”；已开启时点击“显示二维码”。
    手机安装本项目 APK，在“我的 → 添加或切换电脑”扫码；未配对时点击“当前电脑”也可进入。
    两端都需能连接中转服务器，电脑需保持运行和联网，不要求处于同一Wi-Fi。
-   默认中转地址为 `wss://relay.dsbot.app/v1/link`；`https://api.grxynl.com/aiapp/` 是下载和
-   更新入口，不能填入配对服务器框。Web需要电脑生成的浏览器配对链接，手机码和浏览器码不能混用。
+   Windows团队目前仍用默认上游中转 `wss://relay.dsbot.app/v1/link`，与106团队独立。
+   `https://api.grxynl.com/aiapp/` 是下载和更新入口，不能填入配对服务器框。
+   Web需要电脑生成的浏览器配对链接，手机码和浏览器码不能混用。
 5. 在“项目”编辑 StockPro / DataCenter 的业务地址、工作区说明及执行 Bot/群。
    打开平台后用各平台自己的账号登录。项目别名不会创建同源隔离账号。
 6. 配置下述只读工具，打开每日自检提示词预览，点击执行。任务在原生对话内反馈；
@@ -63,7 +79,7 @@ env_vars = ["STOCKPRO_READ_TOKEN", "DATACENTER_READ_TOKEN", "DATACENTER_CONSUMER
 ```
 
 工具名称：`workbench_projects`、`workbench_inspect`、`workbench_read`。
-本机 Codex 实测能发现并注册这些 MCP 工具，但当前 CLI 设置要求审批，且审批策略为
+此前本机 Codex 实测能发现并注册这些 MCP 工具，但当时 CLI 设置要求审批，且审批策略为
 `never`，调用被客户端拒绝。请在你选用的 CLI/主机里为这三个只读工具配置正常审批，
 本项目不会自动更改已有工具权限。直连测试覆盖协议与错误处理，不等于已获得业务访问权限。
 给巡检 Bot 的补充指令：先列出项目，再读取 StockPro 和 DataCenter；通过 DataCenter
@@ -76,6 +92,8 @@ env_vars = ["STOCKPRO_READ_TOKEN", "DATACENTER_READ_TOKEN", "DATACENTER_CONSUMER
 `mobile`: `npm run typecheck`、`npm test`、`npm run export:web`。
 Web 导出可由 `link` 服务在 `/web/` 托管：设置 `DSBOT_LINK_WEB_DIR` 为 `mobile/dist`
 绝对路径后运行 `npm run server`。开发 Web 使用 `npm run web`。
+106公网导出时设置 `WORKBENCH_WEB_BASE_URL=/aiapp/web`，将导出目录发布到
+服务器 `public/web/`；所有资源均使用同一前缀，本地默认仍为 `/web`。
 
 Windows Android 需要 JDK21、SDK36、NDK27.1.12297006、CMake3.31.6。
 `scripts/workbench/build-android.ps1` 接收 `-SdkRoot`、`-JavaHome`、`-Keystore`、
@@ -107,6 +125,5 @@ git merge <next-reviewed-upstream-tag>
 
 更新后重新安装 `link/mobile/app` 锁定依赖，运行本项目检查和平台构建；若 host 改动，
 按上游 AGENTS 要求运行其测试。不要用官方 APK 覆盖本产品，不重置产品提交。
-2026-12-03用户已创建Fork，已验证可读取并完成origin配置。当前本机Git Credential Manager
-没有GitHub账号凭据，非交互推送因缺少认证被拒；源码尚未推送。用户在本机完成GitHub授权后，
-运行 `git push -u origin codex/ai-project-workbench`，保留上游main及官方upstream。
+2026-12-03用户已创建Fork并完成GitHub授权，产品分支已成功推送。
+后续使用 `git push -u origin codex/ai-project-workbench`，保留上游main及官方upstream。
