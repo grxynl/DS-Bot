@@ -382,6 +382,7 @@ export function startAppUpdateMonitor(): () => void {
   const sub = AppState.addEventListener('change', (next) => {
     if (next === 'active') {
       void refreshInstallPermission()
+      void checkForAppUpdate({ manual: false })
     }
   })
   return () => sub.remove()

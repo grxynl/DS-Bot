@@ -1,0 +1,22 @@
+services:
+  download:
+    # Preinstalled, verified nginx/1.26.3 image on the target host.
+    image: sha256:0e73e8e715a000a32f85562f8de70210bfa48d4b0de5b8336b4b9e67439bab65
+    container_name: ai-workbench-download
+    network_mode: bridge
+    command: [nginx, -g, "daemon off;"]
+    user: "1000:1000"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    ports: ["127.0.0.1:18880:8080"]
+    volumes:
+      - /home/grx/deploy/ai-workbench/config/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /home/grx/deploy/ai-workbench/public:/srv/workbench:ro
+    healthcheck:
+      test: [CMD, /usr/local/bin/python3, -c, "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=2).read()==b'ok\\n'"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
