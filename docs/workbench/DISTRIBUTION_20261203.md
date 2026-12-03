@@ -2,15 +2,15 @@
 
 ## 已上线入口
 
-- 下载页：<https://app.grxynl.com/>
-- 安装包：<https://app.grxynl.com/releases/0.4.1/AI-Workbench-0.4.1-android.apk>
-- 更新清单：<https://app.grxynl.com/latest-android.json>
-- 校验文件：<https://app.grxynl.com/releases/0.4.1/SHA256SUMS.txt>
+- 下载页：<https://api.grxynl.com/aiapp/>
+- 安装包：<https://api.grxynl.com/aiapp/releases/0.4.2/AI-Workbench-0.4.2-android.apk>
+- 更新清单：<https://api.grxynl.com/aiapp/latest-android.json>
+- 校验文件：<https://api.grxynl.com/aiapp/releases/0.4.2/SHA256SUMS.txt>
 
-版本0.4.1 / code400199，包名 `app.datacenter.mobile`。APK 40,775,158 bytes，
-SHA-256 `82b06581502cad7e7b2f5316f1cac27972da722f666c1dddc2bdc142d0c1aad0`。
+版本0.4.2 / code400299，包名 `app.datacenter.mobile`。APK 40,775,589 bytes，
+SHA-256 `f723e69421cdedc9468da7e3ef23178c285bbc323bc292e0a44589d7d50f8cb9`。
 原正式证书SHA-256仍为 `fbd33fd5ae30814e2cf9e5ed0bc4746ff18eda8284f68e05815f18497a10e972`。
-构建源码提交 `ac353b631a39f90177420a1414a79a32f620a0cb`，本机工作树clean。
+APK构建源码提交 `9fb99d300750c1a045fc651f93da706cbaba711c`。
 
 ## 服务器与域名
 
@@ -20,36 +20,47 @@ SHA-256 `82b06581502cad7e7b2f5316f1cac27972da722f666c1dddc2bdc142d0c1aad0`。
 - `config/nginx.conf` 与 `config/publish.py`：静态服务和发布器。
 - `public/releases/<version>`：不可变APK、SHA256SUMS.txt和release.json。
 - `public/latest-android.json`：最后原子切换的当前版本清单，HTTP `no-store`。
-- 监听 `127.0.0.1:18880`；现有Cloudflare Tunnel新增app.grxynl.com入口。
+- 监听 `127.0.0.1:18880`；现有Cloudflare Tunnel使用 `api.grxynl.com` 的
+  `^/aiapp(/.*)?$` 路径规则，仅将该前缀交给本服务。
 
 未改根域名占位页和stock.grxynl.com路由。Tunnel系统与用户配置都已同步，配置验证通过，
 服务active；原Stock网页外网200。下载容器只读挂载发布目录、uid1000、无额外能力，health为healthy。
 复用服务器已有、核验为nginx1.26.3的固定镜像ID。默认Docker地址池已满，独立容器使用bridge，
 仅映射loopback端口；不创建新子网，不修改业务容器。
 
+旧 `app.grxynl.com` 入口已从Tunnel移除，返回404；API根路径与 `/aiapp-test/` 也返回404，
+下载服务不会吞掉其他API路径。`/aiapp` 跳转到 `/aiapp/`，后者内部转到明确的HTML文件位置，
+避免Nginx对目录URL的文件alias追加index而返回500。跳转使用相对Location，保留公网HTTPS与端口，
+不暴露Tunnel后的内部HTTP端口。
+
 ## 更新行为
 
-0.4.1默认启用专属更新源。启动和回到前台时自动检查，成功结果4小时节流；
+0.4.2默认启用 `https://api.grxynl.com/aiapp` 更新源。启动和回到前台时自动检查，成功结果4小时节流；
 “我的 → 应用更新”始终支持手动检查，未配对AI电脑也可打开。
 更新清单必须匹配包名、合法大小、SHA-256和同源HTTPS下载地址；错误清单/网络故障明确报错，
 不会降级到GitHub或误称最新。下载时流式验证SHA-256，交由Android系统确认安装，系统继续校验签名。
 
-0.4.0首版关闭了更新通道，因此已经安装0.4.0的设备需手动安装一次0.4.1。
-以后从App内检查并下载安装；不能静默绕过Android授权或安装确认。
+0.4.0首版关闭了更新通道，0.4.1内置旧域名；已安装这两个版本的设备需手动覆盖安装一次0.4.2。
+之后从App内检查并下载安装；不能静默绕过Android授权或安装确认。保留原签名和包名，
+不需要卸载现有应用。
 
 ## 验证
 
-- TypeScript通过；移动完整测试293/293；发布器2/2。
-- 实际release APK构建、包名/versionCode/versionName检查、签名校验通过，APK内Expo配置同为0.4.1。
-- 从公网HTTPS流式下载完整40,775,158 bytes，不另存代码或安装包副本；SHA-256与本地一致。
+- 0.4.1发布前移动完整测试293/293；本次0.4.2地址变更TypeScript及更新/存储/发布/打包相关测试29/29、发布器2/2通过。
+- 实际release APK构建、包名/versionCode/versionName检查、签名校验通过，APK内Expo配置同为0.4.2；
+  编译后的JS包含新更新源且不含旧域名。
+- 从服务器经公网HTTPS流式下载完整40,775,589 bytes，耗时47.8秒，不另存代码或安装包副本；
+  SHA-256与本地一致。本机同项首次校验因慢速链路在180秒超时，没有将不完整下载判为通过。
 - APK HEAD200、Range206，版本文件不可变缓存，latest无缓存。
-- App实际更新解析代码请求线上清单：current0.4.0→available0.4.1；current0.4.1→up-to-date。
-- Chrome390px检查公网下载页及下载链接，未配对App的更新入口可打开、页面无运行错误。
+- App实际更新解析代码使用新更新源请求线上清单：current0.4.1→available0.4.2；current0.4.2→up-to-date。
+  此项验证版本识别逻辑，不表示内置旧域名的0.4.1能自行发现新地址。
+- Chrome390px检查公网下载页及全部链接，下载/校验/清单均位于 `/aiapp/`；未配对App的更新入口
+  可打开，显示v0.4.2及新更新源。
 - 无Android真机连接；系统确认安装与厂商设备行为未作真机通过声明。
 
 本机网卡默认DNS包含185.222.223.107，返回27.124.*并引发证书错误。
-1.1.1.1与223.5.5.5均解析104.21.30.165/172.67.173.62；服务器正常解析。
-本机外网验证使用此正确解析并保留完整TLS校验；没有关闭证书验证或改系统DNS。
+1.1.1.1与223.5.5.5均解析104.21.30.165/172.67.173.62；迁移时服务器默认解析也有短时失败。
+本轮外网验证显式使用公共DNS给出的地址并保留完整TLS校验；没有关闭证书验证或改系统DNS。
 
 ## 后续发布
 

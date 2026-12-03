@@ -5,7 +5,7 @@ DS Bot 的模型、Codex CLI / DSH、群聊、审批、定时任务、通知与�
 业务项目入口不依赖执行电脑在线；AI 执行需要该电脑运行。
 
 [本次交付、实际验证和待配置项](DELIVERY_20261203.md)。
-[外网下载与更新服务](DISTRIBUTION_20261203.md)：已上线 <https://app.grxynl.com/>。
+[外网下载与更新服务](DISTRIBUTION_20261203.md)：已上线 <https://api.grxynl.com/aiapp/>。
 
 ## 开始使用
 
@@ -78,14 +78,14 @@ Windows Android 需要 JDK21、SDK36、NDK27.1.12297006、CMake3.31.6。
 `scripts/workbench/build-android.ps1` 接收 `-SdkRoot`、`-JavaHome`、`-Keystore`、
 `-PasswordFile`、可选 `-Proxy`，默认构建 arm64。签名引用原 DataCenter 持久密钥，
 不复制或重建密钥。产物位于 `mobile/android/app/build/outputs/apk/release/app-release.apk`。
-包名 `app.datacenter.mobile`、版本0.4.1；同签名覆盖安装保留系统应用身份，旧本地档案
+包名 `app.datacenter.mobile`、版本0.4.2；同签名覆盖安装保留系统应用身份，旧本地档案
 不自动迁移。正式签名应为 `fbd33fd5ae30814e2cf9e5ed0bc4746ff18eda8284f68e05815f18497a10e972`。
 
 Android 支持上游后台同步、实时保活、UnifiedPush；系统权限和厂商省电策略影响投递。
 Web 没有后台系统推送，iOS 构建需要 macOS/Xcode 和签名账户。多平台 IM 使用电脑
 DS Bot 的连接器配置；外部 API 发起的执行不会自动转发全部 IM，需显式配置路由。
-APK 默认使用 `https://app.grxynl.com` 自动检查更新，未配对也可以进入“我的 → 应用更新”。
-旧0.4.0需手动覆盖一次0.4.1；以后可在App内下载安装。版本清单失败时显示错误，不回退官方DS Bot包。
+APK 默认使用 `https://api.grxynl.com/aiapp` 自动检查更新，未配对也可以进入“我的 → 应用更新”。
+旧0.4.0/0.4.1需手动覆盖一次0.4.2；以后可在App内下载安装。版本清单失败时显示错误，不回退官方DS Bot包。
 仅特殊离线构建使用 `EXPO_PUBLIC_WORKBENCH_UPDATES=0` 关闭更新；正常发布保持启用。
 
 ## 跟随官方升级
