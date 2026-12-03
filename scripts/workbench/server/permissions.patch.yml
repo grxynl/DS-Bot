@@ -1,0 +1,17 @@
+# 用户在 App 中选择真实的 DSH 权限预设；目录挂载仍定义容器可见范围。
+- id: permission
+  config:
+    presets:
+      read-only:
+        sandbox: read-only
+        approval: ask
+        name: Read only
+      workspace-write:
+        sandbox: workspace-write
+        approval: ask
+        name: Workspace write
+      danger-full-access:
+        sandbox: danger-full-access
+        approval: never
+        name: Administrator (container)
+    defaultPreset: danger-full-access
