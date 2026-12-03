@@ -516,6 +516,7 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
   useEffect(() => { if (ready) void loadSchedules().catch(() => setScheduleState(null)) }, [ready, call, project.id])
   useEffect(() => {
     let live = true
+    reconcileOnce.current = null
     setPending(null)
     setPendingReadBlocked(true)
     if (connectedHostId === null) return
@@ -665,11 +666,12 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
   }
 
   const clearOutcome = async () => {
-    if (pending === null) return
+    if (pending === null && connectedHostId === null) return
     setBusy('schedule'); setError(null)
     try {
-      await clearPendingSchedule(pending.hostId, pending.projectId)
+      await clearPendingSchedule(pending?.hostId ?? connectedHostId!, pending?.projectId ?? project.id)
       setPending(null)
+      setPendingReadBlocked(false)
       setNotice('已结束本次未确认的创建；不会自动重试。')
     } catch (failure) {
       setError(`无法清除待确认记录：${String((failure as Error)?.message ?? failure)}`)
@@ -715,6 +717,7 @@ const manageTask = async (task: ScheduleTaskSummary, endpoint: 'schedule-pause' 
         <TextButton label={busy === 'schedule' ? '检查中…' : '创建每日任务'} disabled={busy !== null || !ready || pending !== null || pendingReadBlocked} onPress={() => void createSchedule()} />
         {pending !== null ? <TextButton label="重新检查" disabled={busy !== null} onPress={() => void recheckOutcome()} /> : null}
         {pending !== null ? <TextButton label="已核对，结束本次创建" disabled={busy !== null} onPress={() => void clearOutcome()} /> : null}
+        {pendingReadBlocked && error !== null && connectedHostId !== null ? <TextButton label="已核对任务，清除异常记录" disabled={busy !== null} onPress={() => void clearOutcome()} /> : null}
       </View>
       <Text style={[typeScale.caption, { color: p.ink3 }]}>创建前会核对同名同内容任务；提交结果不确定时只做对账，不自动重试。</Text>
       {scheduleTasks.length > 0 ? (

@@ -90,3 +90,10 @@ test('duplicate schedule matching ignores generated request time and request id 
     when: { kind: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
   }, 'bot-1')?.scheduleId, 's1')
 })
+
+test('schedule reconciliation preserves seconds while accepting stored milliseconds', () => {
+  const state: ScheduleServiceState = { state: 'available', canPause: true, tasks: [{ scheduleId: 's', sessionId: 'b', title: 't', prompt: 'p', timing: { kind: 'daily', time: '09:00:30.000', timeZone: 'Asia/Shanghai' } }] }
+  const payload = { target: 'b', title: 't', prompt: 'p', when: { kind: 'daily' as const, time: '09:00:30', timeZone: 'Asia/Shanghai' } }
+  assert.equal(reconciledScheduleTask(state, payload, 'b')?.scheduleId, 's')
+  assert.equal(reconciledScheduleTask(state, { ...payload, when: { ...payload.when, time: '09:00' } }, 'b'), null)
+})

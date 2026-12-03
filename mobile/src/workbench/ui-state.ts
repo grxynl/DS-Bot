@@ -80,8 +80,13 @@ export function reconciledScheduleTask(
     && task.title === payload.title
     && stableSchedulePrompt(task.prompt ?? '') === stablePrompt
     && task.timing?.kind === payload.when.kind
-    && task.timing.time.slice(0, 5) === payload.when.time
+    && scheduleClockSeconds(task.timing.time) === scheduleClockSeconds(payload.when.time)
     && task.timing.timeZone === payload.when.timeZone) ?? null
+}
+
+function scheduleClockSeconds(time: string): number {
+  const [hours, minutes, seconds = '0'] = time.split(':')
+  return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)
 }
 
 /**
