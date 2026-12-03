@@ -17,6 +17,11 @@ const appleTeamId = (process.env.DS_BOT_APPLE_TEAM_ID ?? '').trim()
 
 module.exports = ({ config }) => ({
   ...config,
+  // 公网部署在 /aiapp/web，本地中转仍使用 app.json 的 /web。
+  experiments: {
+    ...config.experiments,
+    baseUrl: process.env.WORKBENCH_WEB_BASE_URL || config.experiments?.baseUrl,
+  },
   version,
   android: { ...config.android, versionCode: versionCode(version) },
   ios: {

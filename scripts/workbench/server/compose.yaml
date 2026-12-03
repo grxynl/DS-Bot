@@ -3,6 +3,7 @@ services:
     image: ai-workbench-runtime:0.4.2-dsh0.2.2rc5
     container_name: ai-workbench-team
     hostname: ai-workbench-106
+    command: [--public-url, "https://api.grxynl.com/aiapp/console/"]
     network_mode: host
     restart: unless-stopped
     init: true
@@ -14,8 +15,11 @@ services:
       PGID: "1000"
       DSH_HOST: "127.0.0.1"
       DSH_LISTEN_PORT: "18881"
-      DSH_TRUSTED_HOST: "localhost,127.0.0.1"
+      DSH_TRUSTED_HOST: "localhost,127.0.0.1,api.grxynl.com"
       DSH_TELEMETRY_DISABLED: "1"
+      DS_BOT_TELEMETRY_DISABLED: "1"
+      # This is a non-secret marker for pi-ai; Magpie authenticates its upstreams.
+      WORKBENCH_MAGPIE_LOCAL_KEY: local-magpie
       CODEX_HOME: /data/codex
       TZ: Asia/Shanghai
     volumes:
@@ -31,6 +35,24 @@ services:
     logging:
       driver: json-file
       options: {max-size: 10m, max-file: "3"}
+  gateway:
+    image: sha256:0e73e8e715a000a32f85562f8de70210bfa48d4b0de5b8336b4b9e67439bab65
+    container_name: ai-workbench-gateway
+    network_mode: host
+    command: [nginx, -g, "daemon off;"]
+    user: "1000:1000"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    volumes:
+      - /home/grx/deploy/ai-workbench/config/gateway.conf:/etc/nginx/nginx.conf:ro
+    healthcheck:
+      test: [CMD, /usr/local/bin/python3, -c, "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:18882/healthz',timeout=2).read().strip()==b'ok'"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
   relay:
     image: ai-workbench-runtime:0.4.2-dsh0.2.2rc5
     container_name: ai-workbench-relay

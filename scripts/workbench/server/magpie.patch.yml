@@ -4,6 +4,7 @@
     providers:
       magpie:
         displayName: Magpie
+        apiKeyEnv: WORKBENCH_MAGPIE_LOCAL_KEY
         api: openai-responses
         baseURL: http://127.0.0.1:3425/v1
         models:
