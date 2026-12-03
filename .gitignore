@@ -36,3 +36,8 @@ node_modules/
 
 # Bytecode from the record-browser-gif encoder's local media tests.
 __pycache__/
+
+# Per-machine execution tools and inspection credentials/configuration.
+/.local-tools/
+/.local-artifacts/
+/integrations/project-inspection/config.local.json

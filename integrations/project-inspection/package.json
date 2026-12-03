@@ -1,0 +1,8 @@
+{
+  "name": "workbench-project-inspection",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test inspection.test.mjs", "start": "node cli.mjs --mcp" },
+  "engines": { "node": ">=24" }
+}
