@@ -24,7 +24,7 @@ import { ErrorBoundary } from './src/ui/error-boundary.tsx'
 import { avatarClock, noteInput } from './src/ui/avatar/host.ts'
 import { palette, ThemeContext, useTheme } from './src/ui/tokens.ts'
 import { Pair } from './src/screens/Pair.tsx'
-import ShellB from './src/nav/ShellB.tsx'
+import ShellB, { UnpairedShell } from './src/nav/ShellB.tsx'
 import { BrowserSession } from './src/team/BrowserSession'
 
 // Colors follow the computer's prefs plus the phone's light/dark mode. The
@@ -239,8 +239,12 @@ function Boot({ lang }: { lang?: string }) {
     return <ComputersCtx.Provider value={actions}><DemoProvider><ThemedShell lang={lang} openLink={openLink} onOpenLinkHandled={clearOpenLink} /></DemoProvider></ComputersCtx.Provider>
   }
   if (bootError !== null) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.main }}><Text style={{ color: p.danger }}>{bootError}</Text></View>
-  if (identity === null || computer === undefined || lang === undefined || !seenReady) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.main }}><ActivityIndicator color={p.accent} /></View>
-  if (computer === null || adding) return <ThemeProvider><Pair identity={identity} offer={offer} onPaired={paired} onCancel={computer !== null ? () => { setAdding(false); setOffer(null) } : undefined} /></ThemeProvider>
+  if (identity === null || computer === undefined || lang === undefined) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.main }}><ActivityIndicator color={p.accent} /></View>
+  if (computer === null && !adding) {
+    return <ComputersCtx.Provider value={actions}><ThemeProvider><UnpairedShell /></ThemeProvider></ComputersCtx.Provider>
+  }
+  if (computer === null || adding) return <ThemeProvider><Pair identity={identity} offer={offer} onPaired={paired} onCancel={() => { setAdding(false); setOffer(null) }} /></ThemeProvider>
+  if (!seenReady) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.main }}><ActivityIndicator color={p.accent} /></View>
   return <ComputersCtx.Provider value={actions}><Linked computer={computer} identity={identity} lang={lang} openLink={openLink} onOpenLinkHandled={clearOpenLink} /></ComputersCtx.Provider>
 }
 

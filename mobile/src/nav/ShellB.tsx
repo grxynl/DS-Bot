@@ -1,6 +1,6 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, AppState, Dimensions, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as SecureStore from '../storage'
@@ -32,6 +32,9 @@ import { pendingCountOf } from './pending.ts'
 import { botMarkState } from '../team/mark-state.ts'
 import { activeChatTarget, openChat } from './open-chat.ts'
 import { Sheet, SheetHeader } from './sheet.tsx'
+import { ComputersCtx } from './computers.ts'
+import { WorkbenchScreen } from '../workbench/Workbench.tsx'
+import { WORKBENCH_TABS, type WorkbenchTab } from '../workbench/ui-state.ts'
 
 const Stack = createNativeStackNavigator()
 const LAST_KEY = 'dsbot.lastChat'
@@ -90,7 +93,7 @@ function DrawerContent() {
     <View style={{ flex: 1, backgroundColor: p.sidebar }}>
       {/* The desktop sidebar's head: the product name, search and New. */}
       <View style={[styles.drawerHead, { paddingTop: insets.top + 6 }]}>
-        <Text style={{ color: p.ink, fontSize: 17, fontWeight: '600', flex: 1 }}>DS Bot</Text>
+        <Text style={{ color: p.ink, fontSize: 17, fontWeight: '600', flex: 1 }}>AI Workbench</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Search')} onPress={() => setSearching(on => !on)} hitSlop={4} style={[styles.round, { borderColor: p.line, backgroundColor: p.card }]}>
           <SearchIcon size={16} color={p.ink2} />
         </Pressable>
@@ -397,9 +400,75 @@ function Inner({ initial }: { initial: ChatTarget | null }) {
   )
 }
 
+function WorkbenchTabs({ tab, onChange, pending = 0 }: { tab: WorkbenchTab; onChange: (tab: WorkbenchTab) => void; pending?: number }) {
+  const { p } = useTheme()
+  const insets = useSafeAreaInsets()
+  return (
+    <View accessibilityRole="tablist" style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 6), backgroundColor: p.sidebar, borderTopColor: p.line }]}>
+      {WORKBENCH_TABS.map(item => {
+        const selected = item.id === tab
+        return (
+          <Pressable key={item.id} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => onChange(item.id)}
+            style={({ pressed }) => [styles.tab, selected && { backgroundColor: p.active }, pressed && !selected && { backgroundColor: p.hover }]}>
+            <View style={{ position: 'relative' }}>
+              <Text style={{ color: selected ? p.accent : p.ink2, fontSize: 13, fontWeight: selected ? '600' : '400' }}>{item.label}</Text>
+              {item.id === 'activity' && pending > 0 ? <View style={{ position: 'absolute', right: -10, top: -3, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: p.star, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><Text style={{ color: '#fff', fontSize: 10 }}>{pending > 99 ? '99+' : pending}</Text></View> : null}
+            </View>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
+function UnpairedChat({ onConnect, onBrowse }: { onConnect: () => void; onBrowse: () => void }) {
+  const { p } = useTheme()
+  const insets = useSafeAreaInsets()
+  return (
+    <View style={{ flex: 1, backgroundColor: p.main, paddingTop: insets.top + 28, paddingHorizontal: 24, justifyContent: 'center', gap: 14 }}>
+      <Text style={{ color: p.ink, fontSize: 28, lineHeight: 34, fontWeight: '600' }}>AI Workbench</Text>
+      <Text style={{ color: p.ink2, fontSize: 15, lineHeight: 22 }}>先把项目入口放在手边。连接电脑后，才能读取团队对话、发送巡检或创建主机侧定时任务。</Text>
+      <Pressable accessibilityRole="button" onPress={onConnect} style={[styles.unpairedAction, { backgroundColor: p.accent }]}>
+        <Text style={{ color: p.accentInk, fontSize: 15, fontWeight: '600' }}>连接电脑</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={onBrowse} style={[styles.unpairedAction, { backgroundColor: p.hover }]}>
+        <Text style={{ color: p.ink, fontSize: 15 }}>先浏览项目</Text>
+      </Pressable>
+    </View>
+  )
+}
+
+export function UnpairedShell() {
+  const { p } = useTheme()
+  const computers = useContext(ComputersCtx)
+  const [tab, setTab] = useState<WorkbenchTab>('projects')
+  return (
+    <View style={{ flex: 1, backgroundColor: p.main }}>
+      <View style={{ flex: 1 }}>
+        {tab === 'chat'
+          ? <UnpairedChat onConnect={computers.add} onBrowse={() => setTab('projects')} />
+          : <WorkbenchScreen tab={tab} unpaired notices={[]} onConnect={computers.add}
+              onOpenChat={() => setTab('chat')}
+              onOpenScreen={name => { if (name === 'Computers') computers.add() }} />}
+      </View>
+      <WorkbenchTabs tab={tab} onChange={setTab} />
+    </View>
+  )
+}
+
 export default function ShellB({ openLink, onOpenLinkHandled }: { openLink?: OpenChatLink | null; onOpenLinkHandled?: () => void } = {}) {
   const { p } = useTheme()
-  const { computer } = useTeam()
+  const { computer, onFeed, team } = useTeam()
+  const computers = useContext(ComputersCtx)
+  const [tab, setTab] = useState<WorkbenchTab>('chat')
+  const [notices, setNotices] = useState<NoticeEntry[]>([])
+  useEffect(() => {
+    if (!onFeed) return
+    return onFeed((event, data) => {
+      if (event !== 'notice' || !ALL_NOTICE_KINDS.has(String(data?.kind ?? ''))) return
+      setNotices(items => [...items.slice(-19), data as NoticeEntry])
+    })
+  }, [onFeed])
   const width = Math.min(Dimensions.get('window').width * 0.85, 340)
   // Render the navigator only once the saved chat is known, so it can start on it.
   const [saved, setSaved] = useState<ChatTarget | null | undefined>(undefined)
@@ -425,6 +494,7 @@ export default function ShellB({ openLink, onOpenLinkHandled }: { openLink?: Ope
   const hostMatches = !openLink?.hostId || computer?.hostDeviceId === openLink.hostId
   useEffect(() => {
     if (saved === undefined || !openLink || !hostMatches) return
+    setTab('chat')
     if (openLink.kind === 'needs') {
       navigation.navigate('Needs')
     } else if (openLink.id) {
@@ -436,11 +506,28 @@ export default function ShellB({ openLink, onOpenLinkHandled }: { openLink?: Ope
   const initialTarget = openLink && hostMatches && (openLink.kind === 'bot' || openLink.kind === 'room') && openLink.id
     ? { kind: openLink.kind, id: openLink.id }
     : saved
+  const pending = pendingCountOf(team)
+  const openChatTab = (target: ChatTarget) => { setTab('chat'); openChat(navigation, target) }
+  const openScreen = (name: string, params?: Record<string, unknown>) => {
+    setTab('chat')
+    const settingsScreens = new Set(['Computers', 'Providers', 'Connectors', 'Capabilities', 'TeamUsage', 'Location', 'Updates', 'About', 'NotificationsSettings', 'Secrets', 'AppUpdate', 'Folder'])
+    if (settingsScreens.has(name)) navigation.navigate('Settings', { screen: name, initial: false })
+    else navigation.navigate(name, params)
+  }
   return (
-    <Drawer width={width} content={<DrawerContent />} edgeEnabled={top === 'Chat'} backOpens={() => canBackOpenDrawer(navigation.getState())}>
-      <ErrorBoundary>
-        <Inner initial={initialTarget} />
-      </ErrorBoundary>
+    <Drawer width={width} content={<DrawerContent />} edgeEnabled={top === 'Chat'} backOpens={() => tab === 'chat' && canBackOpenDrawer(navigation.getState())}>
+      <View style={{ flex: 1 }}>
+        <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, display: tab === 'chat' ? 'flex' : 'none' }}>
+            <ErrorBoundary><Inner initial={initialTarget} /></ErrorBoundary>
+          </View>
+          {tab !== 'chat' ? <View style={StyleSheet.absoluteFill}>
+            <WorkbenchScreen tab={tab} unpaired={computer === null} notices={notices} onConnect={computers.add}
+              onOpenChat={openChatTab} onOpenScreen={openScreen} />
+          </View> : null}
+        </View>
+        {tab !== 'chat' || top === 'Chat' ? <WorkbenchTabs tab={tab} onChange={setTab} pending={pending} /> : null}
+      </View>
     </Drawer>
   )
 }
@@ -458,4 +545,7 @@ const styles = StyleSheet.create({
   newRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 14 },
   newIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', height: 40, borderRadius: 20, paddingHorizontal: 14, borderWidth: 0.5, maxWidth: '100%', ...shadow(1) },
+  tabBar: { minHeight: 52, flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8, paddingTop: 2 },
+  tab: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  unpairedAction: { minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
 })

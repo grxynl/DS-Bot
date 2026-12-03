@@ -152,7 +152,7 @@ export function defaultProjects(now = Date.now()): ProjectRecord[] {
     {
       id: STOCKPRO_PROJECT_ID,
       name: 'StockPro',
-      description: 'Quant models, strategies, simulation and risk review.',
+      description: '量化模型、策略、模拟与风险复核。',
       businessUrl: '',
       workspaceContext: '',
       relatedProjectIds: [DATACENTER_PROJECT_ID],
@@ -164,7 +164,7 @@ export function defaultProjects(now = Date.now()): ProjectRecord[] {
     {
       id: DATACENTER_PROJECT_ID,
       name: 'DataCenter',
-      description: 'Market data collection, publication and repair.',
+      description: '行情数据采集、发布与修复。',
       businessUrl: '',
       workspaceContext: '',
       relatedProjectIds: [STOCKPRO_PROJECT_ID],
