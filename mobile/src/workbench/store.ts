@@ -9,6 +9,7 @@ import {
 } from './projects.ts'
 
 export const PROJECTS_STORAGE_KEY = 'dsbot.workbench.projects'
+export const PROJECTS_STORAGE_UNAVAILABLE = 'workbench/projects-unavailable'
 const LOCAL = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
 
 export interface ProjectsSnapshot {
@@ -54,10 +55,11 @@ async function readStoredProjects(): Promise<ProjectsSnapshot> {
   try {
     raw = await SecureStore.getItemAsync(PROJECTS_STORAGE_KEY, LOCAL)
   } catch {
-    // A transient storage failure must not overwrite whatever is still on disk.
+    // A failed read is not an authoritative snapshot: keep it unloaded and empty
+    // so no mutation can persist fabricated defaults over intact user data.
     snapshot = {
-      projects: defaultProjects(),
-      loaded: true,
+      projects: [],
+      loaded: false,
       recovery: { kind: 'read-failed', droppedIds: [], repairedIds: [] },
     }
     emit()
@@ -84,7 +86,13 @@ export function loadProjects(): Promise<ProjectsSnapshot> {
 
 async function currentProjects(): Promise<ProjectsSnapshot> {
   if (snapshot.loaded) return snapshot
-  return readStoredProjects()
+  // One retry inside the mutation's queue slot; a still-unreadable store must
+  // not be treated as empty, and no write may proceed from it.
+  const state = await readStoredProjects()
+  if (!state.loaded) {
+    throw Object.assign(new Error('Project storage could not be read; retry or replace explicitly'), { code: PROJECTS_STORAGE_UNAVAILABLE })
+  }
+  return state
 }
 
 async function writeProjects(projects: readonly ProjectRecord[]): Promise<ProjectsSnapshot> {
@@ -96,7 +104,10 @@ async function writeProjects(projects: readonly ProjectRecord[]): Promise<Projec
 }
 
 export function saveProjects(projects: readonly ProjectRecord[]): Promise<ProjectsSnapshot> {
-  return enqueue(() => writeProjects(projects))
+  return enqueue(async () => {
+    await currentProjects()
+    return writeProjects(projects)
+  })
 }
 
 export function upsertProject(project: ProjectRecord): Promise<ProjectsSnapshot> {
@@ -128,4 +139,12 @@ export function setProjectPinned(id: string, pinned: boolean, now = Date.now()):
     const next = current.projects.map(entry => (entry.id === id ? { ...entry, pinned, updatedAt: now } : entry))
     return writeProjects(next)
   })
+}
+
+/**
+ * Explicit user-authorized replacement after unreadable storage. Ordinary
+ * saves never take this path, so a transient read failure cannot erase data.
+ */
+export function replaceProjects(projects: readonly ProjectRecord[]): Promise<ProjectsSnapshot> {
+  return enqueue(() => writeProjects(projects))
 }

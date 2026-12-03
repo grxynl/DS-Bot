@@ -7,6 +7,7 @@ export const DATACENTER_PROJECT_ID = 'datacenter'
 export const PROJECT_NAME_MAX = 120
 export const PROJECT_DESCRIPTION_MAX = 2000
 export const PROJECT_CONTEXT_MAX = 2000
+export const PROJECT_BINDING_ID_MAX = 256
 
 const PROJECT_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
@@ -181,8 +182,8 @@ export function isValidProjectId(id: string): boolean {
 
 function restoreBinding(value: unknown): ProjectBinding | null {
   if (!isObject(value)) return null
-  const hostId = cleanText(value.hostId, 256)
-  const targetId = cleanText(value.targetId, 256)
+  const hostId = cleanText(value.hostId, PROJECT_BINDING_ID_MAX)
+  const targetId = cleanText(value.targetId, PROJECT_BINDING_ID_MAX)
   const kind = value.kind
   if (hostId === null || hostId === '' || targetId === null || targetId === '') return null
   if (kind !== 'bot' && kind !== 'room') return null
@@ -335,10 +336,13 @@ function validateProjectRecord(project: ProjectRecord): ProjectValidationIssue[]
   if (typeof project.name !== 'string' || project.name.trim() === '' || project.name.trim().length > PROJECT_NAME_MAX) {
     issues.push({ projectId, field: 'name', reason: 'invalid' })
   }
-  for (const field of ['description', 'businessUrl', 'workspaceContext'] as const) {
-    if (typeof project[field] !== 'string') issues.push({ projectId, field, reason: 'invalid' })
+  for (const [field, max] of [['description', PROJECT_DESCRIPTION_MAX], ['workspaceContext', PROJECT_CONTEXT_MAX]] as const) {
+    const value = project[field]
+    if (typeof value !== 'string' || value.trim().length > max) issues.push({ projectId, field, reason: 'invalid' })
   }
-  if (typeof project.businessUrl === 'string') {
+  if (typeof project.businessUrl !== 'string') {
+    issues.push({ projectId, field: 'businessUrl', reason: 'invalid' })
+  } else {
     const url = validateBusinessUrl(project.businessUrl)
     if (!url.ok) issues.push({ projectId, field: 'businessUrl', reason: url.reason })
   }
@@ -347,14 +351,17 @@ function validateProjectRecord(project: ProjectRecord): ProjectValidationIssue[]
   } else {
     if (new Set(project.relatedProjectIds).size !== project.relatedProjectIds.length) issues.push({ projectId, field: 'relatedProjectIds', reason: 'duplicate' })
     if (project.relatedProjectIds.includes(project.id)) issues.push({ projectId, field: 'relatedProjectIds', reason: 'self-reference' })
+    for (const id of project.relatedProjectIds) {
+      if (typeof id === 'string' && !isValidProjectId(id)) issues.push({ projectId, field: 'relatedProjectIds', reason: `invalid-id:${id}` })
+    }
   }
   if (typeof project.pinned !== 'boolean') issues.push({ projectId, field: 'pinned', reason: 'invalid' })
   if (project.binding !== null && project.binding !== undefined) {
     const binding: unknown = project.binding
     if (!isObject(binding)
-      || typeof binding.hostId !== 'string' || binding.hostId.trim() === ''
+      || typeof binding.hostId !== 'string' || binding.hostId.trim() === '' || binding.hostId.trim().length > PROJECT_BINDING_ID_MAX
       || (binding.kind !== 'bot' && binding.kind !== 'room')
-      || typeof binding.targetId !== 'string' || binding.targetId.trim() === '') {
+      || typeof binding.targetId !== 'string' || binding.targetId.trim() === '' || binding.targetId.trim().length > PROJECT_BINDING_ID_MAX) {
       issues.push({ projectId, field: 'binding', reason: 'invalid' })
     }
   }

@@ -8,8 +8,12 @@ import {
   defaultProjects,
   normalizeProjectList,
   parseProjectsStorage,
+  serializeProjects,
   validateBusinessUrl,
   validateProjectList,
+  PROJECT_DESCRIPTION_MAX,
+  PROJECT_CONTEXT_MAX,
+  PROJECT_BINDING_ID_MAX,
   type ProjectRecord,
 } from './projects.ts'
 
@@ -181,9 +185,54 @@ test('a storage read failure reports recovery and does not overwrite existing da
   storeMod.resetProjectsStoreForTest()
 
   const snapshot = await storeMod.loadProjects()
-  assert.equal(snapshot.projects[0]?.id, STOCKPRO_PROJECT_ID)
+  assert.equal(snapshot.loaded, false)
+  assert.deepEqual(snapshot.projects, [])
   assert.equal(snapshot.recovery?.kind, 'read-failed')
   assert.equal(storage.get(storeMod.PROJECTS_STORAGE_KEY), raw)
+  delete (globalThis as any).__projectsStorageReadFailure
+})
+
+test('ordinary mutations stay blocked and storage untouched until a successful reread', async () => {
+  const raw = JSON.stringify({
+    version: 1,
+    projects: [project({ id: 'alpha', name: 'Alpha' }), project({ id: 'beta', name: 'Beta' })],
+  })
+  storage.clear()
+  storage.set(storeMod.PROJECTS_STORAGE_KEY, raw)
+  ;(globalThis as any).__projectsStorageReadFailure = true
+  storeMod.resetProjectsStoreForTest()
+
+  const unreadable = await storeMod.loadProjects()
+  assert.equal(unreadable.loaded, false)
+  assert.deepEqual(unreadable.projects, [])
+  assert.equal(unreadable.recovery?.kind, 'read-failed')
+  const unavailable = (failure: NodeJS.ErrnoException) => failure.code === storeMod.PROJECTS_STORAGE_UNAVAILABLE
+  await assert.rejects(storeMod.setProjectPinned('stockpro', true), unavailable)
+  await assert.rejects(storeMod.saveProjects([]), unavailable)
+  await assert.rejects(storeMod.upsertProject(project({ id: 'gamma', name: 'Gamma' })), unavailable)
+  await assert.rejects(storeMod.removeProject('alpha'), unavailable)
+  assert.equal(storage.get(storeMod.PROJECTS_STORAGE_KEY), raw)
+
+  delete (globalThis as any).__projectsStorageReadFailure
+  const recovered = await storeMod.loadProjects()
+  assert.equal(recovered.loaded, true)
+  assert.deepEqual(recovered.projects.map(item => item.id), ['alpha', 'beta'])
+  const pinned = await storeMod.setProjectPinned('alpha', true)
+  assert.equal(pinned.projects[0].pinned, true)
+  assert.equal(pinned.projects[1].id, 'beta')
+})
+
+test('explicit replacement still requires a writable store, and then becomes authoritative', async () => {
+  const original = JSON.stringify({ version: 1, projects: [project({ id: 'alpha', name: 'Alpha' })] })
+  storage.clear()
+  storage.set(storeMod.PROJECTS_STORAGE_KEY, original)
+  ;(globalThis as any).__projectsStorageReadFailure = true
+  storeMod.resetProjectsStoreForTest()
+
+  await storeMod.loadProjects()
+  const replacement = await storeMod.replaceProjects([project({ id: 'manual', name: 'Manual replacement' })])
+  assert.deepEqual(replacement.projects.map(item => item.id), ['manual'])
+  assert.notEqual(storage.get(storeMod.PROJECTS_STORAGE_KEY), original)
   delete (globalThis as any).__projectsStorageReadFailure
 })
 
@@ -234,6 +283,30 @@ test('createProjectRecord validates a single record and normalizes its fields', 
   assert.equal(created.workspaceContext, 'E:/workspace')
   assert.throws(() => createProjectRecord({ id: 'Bad Id', name: 'Bad' }), /invalid/)
   assert.throws(() => createProjectRecord({ id: 'ok', name: '', }), /invalid/)
+})
+
+test('bounded fields either round-trip unchanged or are rejected, never silently truncated', () => {
+  const description = 'd'.repeat(PROJECT_DESCRIPTION_MAX)
+  const context = 'w'.repeat(PROJECT_CONTEXT_MAX)
+  const accepted = normalizeProjectList([project({ id: 'bounded', name: 'Bounded', description, workspaceContext: context })])
+  const reloaded = parseProjectsStorage(serializeProjects(accepted), NOW).projects[0]
+  assert.equal(reloaded.description, description)
+  assert.equal(reloaded.workspaceContext, context)
+  assert.throws(
+    () => normalizeProjectList([project({ id: 'long-desc', name: 'Long', description: `${description}x` })]),
+    /Invalid project long-desc: description invalid/,
+  )
+  assert.throws(
+    () => normalizeProjectList([project({ id: 'long-context', name: 'Long', workspaceContext: `${context}x` })]),
+    /Invalid project long-context: workspaceContext invalid/,
+  )
+  const bindingId = 'h'.repeat(PROJECT_BINDING_ID_MAX)
+  const bound = normalizeProjectList([project({ id: 'bound', name: 'Bound', binding: { hostId: bindingId, kind: 'bot', targetId: 'bot-1' } })])
+  assert.deepEqual(parseProjectsStorage(serializeProjects(bound), NOW).projects[0].binding, { hostId: bindingId, kind: 'bot', targetId: 'bot-1' })
+  assert.throws(
+    () => normalizeProjectList([project({ id: 'long-binding', name: 'Long', binding: { hostId: `${bindingId}x`, kind: 'bot', targetId: 'bot-1' } })]),
+    /Invalid project long-binding: binding invalid/,
+  )
 })
 
 test('parseProjectsStorage drops an invalid binding kind but keeps the project', () => {

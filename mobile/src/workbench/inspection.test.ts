@@ -7,16 +7,19 @@ import {
   UPSTREAM_SCHEDULE_TARGET_SUPPORT,
   auditDataSubscriptionPrompt,
   auditInspectionPrompt,
+  auditRecurringInspectionPrompt,
   buildDailyInspectionPrompt,
   buildDailyInspectionSchedulePlan,
   buildDataSubscriptionPrompt,
   buildInspectionRequestId,
   buildInspectionSendPlan,
   checkProjectBinding,
+  findMatchingScheduleTask,
   inspectionScheduleTitle,
   interpretSchedulesView,
   isValidScheduleTime,
   isValidScheduleTimeZone,
+  type ScheduleServiceState,
   resolveChatSession,
   shanghaiTimestamp,
   type InspectionProject,
@@ -49,6 +52,23 @@ test('daily inspection prompt carries project identity, Shanghai time and every 
   assert.deepEqual(auditInspectionPrompt(prompt), [])
   for (const marker of DAILY_INSPECTION_REQUIRED_MARKERS) assert.ok(prompt.includes(marker), marker)
   assert.deepEqual(auditInspectionPrompt(prompt).length, 0)
+})
+
+test('recurring inspection resolves today in Asia/Shanghai at each execution', () => {
+  const now = new Date('2026-01-05T00:30:00.000Z')
+  const recurring = buildDailyInspectionPrompt({ project, now, requestId: 'inspection:stockpro:2026-01-05T00:30:00.000Z' })
+  assert.match(recurring, /【运行日期】/)
+  assert.match(recurring, /每次执行时先确定“今天”的运行日期/)
+  assert.match(recurring, /使用 Asia\/Shanghai 时区计算/)
+  assert.match(recurring, /不得使用创建巡检时的日期/)
+  assert.match(recurring, /本次运行日期是否为交易日/)
+  assert.match(recurring, /本次运行日期之前最近一个已收盘的官方交易日/)
+  assert.match(recurring, /创建请求标识：inspection:stockpro:2026-01-05T00:30:00\.000Z（仅创建时元数据，后续执行不得复用该标识）/)
+  assert.equal(/^- 请求标识：/m.test(recurring), false)
+  assert.deepEqual(auditRecurringInspectionPrompt(recurring), [])
+  const createdDec3 = buildDailyInspectionPrompt({ project, now: NOW })
+  assert.match(createdDec3, /请求时间：2026-12-03 09:30/)
+  assert.match(createdDec3, /不得使用创建巡检时的日期/)
 })
 
 test('daily inspection keeps simulation stages separate and treats missing evidence as unknown', () => {
@@ -102,6 +122,8 @@ test('custom data subscription prompt carries the request, cadence and host sche
   assert.match(subscription, /每日 08:45（Asia\/Shanghai）/)
   assert.match(subscription, /DS Bot 主机侧计划任务/)
   assert.match(subscription, /手机离线时仍应按主机侧时间执行/)
+  assert.match(subscription, /每次投递后以本次运行日期和 Asia\/Shanghai 时区为准/)
+  assert.match(subscription, /不得固定使用创建订阅时的日期/)
   assert.match(subscription, /只读：不得修改业务数据/)
   assert.deepEqual(auditDataSubscriptionPrompt(subscription), [])
   for (const marker of DATA_SUBSCRIPTION_REQUIRED_MARKERS) assert.ok(subscription.includes(marker), marker)
@@ -176,7 +198,7 @@ test('daily schedule plan matches the upstream schedule-create daily contract', 
     prompt,
     time: '09:00',
     timeZone: DEFAULT_SCHEDULE_TIME_ZONE,
-    scheduleState: { state: 'available', canPause: true },
+    scheduleState: { state: 'available', canPause: true, tasks: [] },
   })
   assert.deepEqual(plan, {
     ok: true,
@@ -194,7 +216,7 @@ test('daily schedule plan matches the upstream schedule-create daily contract', 
     team,
     title: 'StockPro 每日巡检',
     prompt,
-    scheduleState: { state: 'available', canPause: true },
+    scheduleState: { state: 'available', canPause: true, tasks: [] },
   })
   assert.equal(group.ok, true)
   if (group.ok) assert.equal(group.payload.target, 'room-1')
@@ -208,6 +230,7 @@ test('schedule plan reports unsupported group targets, unavailable service and b
     team,
     title: 'StockPro 每日巡检',
     prompt,
+    scheduleState: { state: 'available', canPause: true, tasks: [] } as ScheduleServiceState,
   }
   assert.deepEqual(buildDailyInspectionSchedulePlan({
     ...base,
@@ -216,6 +239,10 @@ test('schedule plan reports unsupported group targets, unavailable service and b
   assert.deepEqual(buildDailyInspectionSchedulePlan({
     ...base,
     scheduleState: { state: 'unavailable', canEnable: false, reason: 'disabled' },
+  }), { ok: false, reason: 'schedule-unavailable' })
+  assert.deepEqual(buildDailyInspectionSchedulePlan({
+    ...base,
+    scheduleState: null as unknown as never,
   }), { ok: false, reason: 'schedule-unavailable' })
   assert.deepEqual(buildDailyInspectionSchedulePlan({ ...base, time: '9:00' }), { ok: false, reason: 'invalid-time' })
   assert.deepEqual(buildDailyInspectionSchedulePlan({ ...base, timeZone: 'Mars/Olympus' }), { ok: false, reason: 'invalid-time-zone' })
@@ -227,7 +254,35 @@ test('schedule plan reports unsupported group targets, unavailable service and b
 })
 
 test('schedule interpretation never turns a missing or pending service into available', () => {
-  assert.deepEqual(interpretSchedulesView({ available: true, canPause: true, tasks: [] }), { state: 'available', canPause: true })
+  const taskView = interpretSchedulesView({
+    available: true,
+    canPause: true,
+    tasks: [
+      {
+        id: 'schedule-1',
+        sessionId: 'sess-current',
+        botId: 'bot-1',
+        title: 'StockPro 每日巡检',
+        prompt,
+        state: 'scheduled',
+        timing: { kind: 'daily', time: '09:00:00', time_zone: 'Asia/Shanghai' },
+      },
+      { id: 'schedule-bad' },
+      'junk',
+    ],
+  })
+  assert.equal(taskView.state, 'available')
+  assert.equal(taskView.state === 'available' && taskView.canPause, true)
+  assert.deepEqual(taskView.state === 'available' ? taskView.tasks : [], [{
+    scheduleId: 'schedule-1',
+    sessionId: 'sess-current',
+    botId: 'bot-1',
+    roomId: undefined,
+    title: 'StockPro 每日巡检',
+    prompt,
+    state: 'scheduled',
+    timing: { kind: 'daily', time: '09:00:00', timeZone: 'Asia/Shanghai' },
+  }])
   assert.deepEqual(interpretSchedulesView({ available: false, pending: true }), { state: 'pending' })
   assert.deepEqual(interpretSchedulesView({ available: false, restartRequired: true }), { state: 'restart-required' })
   assert.deepEqual(interpretSchedulesView({ available: false, canEnable: false, reason: 'disabled' }), {
@@ -255,4 +310,39 @@ test('time, zone and title helpers follow the host form limits', () => {
   assert.equal(inspectionScheduleTitle('StockPro'), 'StockPro 每日巡检')
   assert.equal(inspectionScheduleTitle('  '), '项目 每日巡检')
   assert.ok(inspectionScheduleTitle('x'.repeat(300)).length <= 120)
+})
+
+test('uncertain schedule create reconciles against typed upstream tasks', () => {
+  const created = interpretSchedulesView({
+    available: true,
+    canPause: true,
+    tasks: [{
+      id: 'schedule-1',
+      sessionId: 'sess-current',
+      title: 'StockPro 每日巡检',
+      prompt,
+      timing: { kind: 'daily', time: '09:00:00', time_zone: 'Asia/Shanghai' },
+    }],
+  })
+  assert.equal(created.state, 'available')
+  if (created.state !== 'available') throw new Error('expected available')
+  const match = findMatchingScheduleTask(created.tasks, {
+    sessionId: 'sess-current',
+    title: 'StockPro 每日巡检',
+    prompt,
+    when: { kind: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
+  })
+  assert.equal(match?.scheduleId, 'schedule-1')
+  assert.equal(findMatchingScheduleTask(created.tasks, {
+    sessionId: 'sess-other',
+    title: 'StockPro 每日巡检',
+    prompt,
+    when: { kind: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
+  }), null)
+  assert.equal(findMatchingScheduleTask(created.tasks, {
+    sessionId: 'sess-current',
+    title: 'StockPro 每日巡检',
+    prompt,
+    when: { kind: 'daily', time: '09:05', timeZone: 'Asia/Shanghai' },
+  }), null)
 })
