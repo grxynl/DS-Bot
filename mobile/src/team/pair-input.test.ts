@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { deviceIdFor, generateKeyPair, pairingUri } from '../../../link/src/index.ts'
+import { connectionKey, deviceIdFor, generateKeyPair, pairingUri, randomToken } from '../../../link/src/index.ts'
 import { parsePairingInput, parsePhonePairingInput, parseWebPairingInput } from './pair-input.ts'
 import { takePairingFragment } from './pair-fragment.ts'
 import { getLang, setLang, t } from '../ui/i18n.ts'
@@ -8,6 +8,22 @@ import { getLang, setLang, t } from '../ui/i18n.ts'
 const keys = generateKeyPair()
 const offer = { server: 'wss://relay.test/prefix/v1/link', hostKey: keys.publicKey, hostDeviceId: deviceIdFor(keys.publicKey), code: 'one-time', name: '电脑 + 100% & team' }
 const uri = pairingUri(offer)
+
+test('reusable keys and browser links restore the correct computer without weakening device scope', () => {
+  const phone = { ...offer, code: randomToken() }
+  const browser = { ...phone, device: 'browser' as const, code: randomToken() }
+  const phoneKey = connectionKey(phone)
+  const browserKey = connectionKey(browser)
+  assert.deepEqual(parsePhonePairingInput(phoneKey), phone)
+  assert.throws(() => parseWebPairingInput(phoneKey))
+  assert.throws(() => parsePhonePairingInput(browserKey))
+  for (const input of [browserKey, `https://relay.test/web/#pair=${encodeURIComponent(browserKey)}`]) {
+    assert.deepEqual(parseWebPairingInput(input), browser)
+  }
+  const other = generateKeyPair()
+  const otherOffer = { ...phone, hostKey: other.publicKey, hostDeviceId: deviceIdFor(other.publicKey), name: 'Windows' }
+  assert.equal(parsePhonePairingInput(connectionKey(otherOffer)).hostDeviceId, deviceIdFor(other.publicKey))
+})
 
 test('web paste and startup fragment paths accept browser offers and refuse phone offers', context => {
   const previous = getLang()

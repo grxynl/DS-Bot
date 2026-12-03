@@ -1,6 +1,21 @@
 // Korean (ko) localization for DS Bot client and DSH settings namespaces.
 
 export const KO = {
+  'Computer connection key': '컴퓨터 연결 키',
+  'Connect without scanning': '스캔 없이 연결',
+  'Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.': '같은 키를 여러 기기에서 사용할 수 있습니다. 각 기기는 고유한 식별 정보를 유지하며 개별적으로 제거할 수 있습니다.',
+  'Create connection key': '연결 키 생성',
+  'Reset connection key': '연결 키 재설정',
+  'Confirm key reset': '키 재설정 확인',
+  'The old key will stop adding devices. Paired devices stay connected.': '기존 키로 새 기기를 추가할 수 없게 됩니다. 페어링된 기기의 연결은 유지됩니다.',
+  'Save this key now. It is only shown once. Anyone holding it can connect to this computer.': '키는 한 번만 표시됩니다. 지금 저장하세요. 키를 가진 사람은 이 컴퓨터에 연결할 수 있습니다.',
+  'Phone app key': '휴대폰 앱 키',
+  'Browser key': '브라우저 키',
+  'Copy phone key': '앱 키 복사',
+  'Copy browser key': '브라우저 키 복사',
+  'Key access enabled': '키 연결 활성화됨',
+  'Turning this off stops new key connections. Paired devices stay connected.': '끄면 키를 통한 새 연결이 중지됩니다. 페어링된 기기의 연결은 유지됩니다.',
+  'Disable connection key': '키 연결 끄기',
   'Enter while running': '실행 중 Enter',
   'Queue': '대기열',
   'Steer': '즉시 개입',

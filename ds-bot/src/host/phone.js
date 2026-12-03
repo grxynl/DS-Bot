@@ -14,6 +14,8 @@ import {
   DeviceRegistry,
   HostLink,
   LINK_PATH,
+  connectionCodeHash,
+  connectionKey,
   deviceIdFor,
   generateKeyPair,
   isPublicIpAddress,
@@ -320,7 +322,11 @@ export function install(rt) {
     if (data !== undefined) return data
     try { data = JSON.parse(readFileSync(path, 'utf8')) } catch { data = {} }
     if (!Array.isArray(data.devices)) data.devices = []
-    registry = new DeviceRegistry(data.devices, (devices) => { data.devices = devices; write() })
+    registry = new DeviceRegistry(data.devices, (devices) => {
+      data.devices = devices
+      data.connectionKeys = registry.connectionKeyState()
+      write()
+    }, Date.now, data.connectionKeys)
     return data
   }
   const write = () => {
@@ -340,7 +346,12 @@ export function install(rt) {
     data.identity = { deviceId: deviceIdFor(fresh.publicKey), ...fresh }
     data.accessToken = randomToken()
     data.devices = []
-    registry = new DeviceRegistry([], (devices) => { data.devices = devices; write() })
+    delete data.connectionKeys
+    registry = new DeviceRegistry([], (devices) => {
+      data.devices = devices
+      data.connectionKeys = registry.connectionKeyState()
+      write()
+    })
     write()
     return data.identity
   }
@@ -475,6 +486,7 @@ export function install(rt) {
         ...(push !== undefined ? { push: { kind: push.kind } } : {}),
       })),
       pairing,
+      ...(registry.connectionKeyState() === undefined ? {} : { connectionKeyEnabled: true }),
     }
   }
 
@@ -504,6 +516,23 @@ export function install(rt) {
         pairing = { uri: pairingUri({ ...offer, code }), browserUri: pairingUri({ ...offer, code: browserCode, device: 'browser' }), expiresAt }
         break
       }
+      case 'phone-key-create': {
+        reconcile()
+        if (link === null) throw invalid(blocked ?? 'Turn on phone access first')
+        const phoneCode = randomToken()
+        const browserCode = randomToken()
+        const offer = { server: serverUrl(), hostDeviceId: data.identity.deviceId, hostKey: data.identity.publicKey, name: hostname() }
+        // 明文只返回给本次管理操作，不进入轮询、事件、日志或持久状态。
+        const issued = {
+          phone: connectionKey({ ...offer, code: phoneCode }),
+          browser: connectionKey({ ...offer, code: browserCode, device: 'browser' }),
+        }
+        registry.setConnectionKeys({ phoneHash: connectionCodeHash(phoneCode), browserHash: connectionCodeHash(browserCode) })
+        return { ...rt.phoneView(), connectionKey: issued }
+      }
+      case 'phone-key-disable':
+        registry.setConnectionKeys(undefined)
+        break
       case 'phone-pair-cancel':
         registry.closePairing()
         pairing = null

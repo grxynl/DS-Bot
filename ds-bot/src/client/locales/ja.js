@@ -1,6 +1,21 @@
 // Japanese (ja) localization for DS Bot client and DSH settings namespaces.
 
 export const JA = {
+  'Computer connection key': 'コンピューター接続キー',
+  'Connect without scanning': 'スキャンせずに接続',
+  'Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.': '同じキーを複数の端末で使えます。各端末は独自の識別情報を持ち、個別に削除できます。',
+  'Create connection key': '接続キーを作成',
+  'Reset connection key': '接続キーをリセット',
+  'Confirm key reset': 'キーのリセットを確認',
+  'The old key will stop adding devices. Paired devices stay connected.': '古いキーでは端末を追加できなくなります。ペアリング済みの端末は接続を維持します。',
+  'Save this key now. It is only shown once. Anyone holding it can connect to this computer.': 'キーを保存してください。表示は一度だけです。このキーを持つ人はこのコンピューターに接続できます。',
+  'Phone app key': 'スマートフォンアプリのキー',
+  'Browser key': 'ブラウザーのキー',
+  'Copy phone key': 'アプリのキーをコピー',
+  'Copy browser key': 'ブラウザーのキーをコピー',
+  'Key access enabled': 'キー接続は有効です',
+  'Turning this off stops new key connections. Paired devices stay connected.': '無効にするとキーによる新規接続を停止します。ペアリング済みの端末は接続を維持します。',
+  'Disable connection key': 'キー接続を無効にする',
   'Enter while running': '実行中の Enter',
   'Queue': 'キュー',
   'Steer': '割り込み',

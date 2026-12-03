@@ -242,7 +242,7 @@ export async function openLink(computer: SavedComputer, identity: PhoneIdentity,
     hello: { name: phoneName(Platform.OS, Platform.constants as Parameters<typeof phoneName>[1]), ...(pairingCode === undefined ? {} : { pairingCode }) },
   })
   const client = new RpcClient(secure)
-  await client.connect()
+  try { await client.connect() } catch (error) { await client.close(); throw error }
   return client
 }
 

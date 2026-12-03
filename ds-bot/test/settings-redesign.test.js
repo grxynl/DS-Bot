@@ -1003,6 +1003,49 @@ test('PhonePage offers one-click Turn on & pair and collapses custom relay serve
   })
 })
 
+test('PhonePage reveals new keys only for the creation response and requires confirmation before rotation', async () => {
+  const code = await loadBundle("export { PhonePage } from './src/client/phone-page.js'")
+  await withGlobals(async () => {
+    const harness = makeStatefulReact()
+    const mod = { exports: {} }
+    new Function('module', 'exports', 'require', code)(mod, mod.exports, id => (
+      id === '@deepseek-ai/dsh-client-ui-primitives' ? primitivesStub : harness.React
+    ))
+    const { PhonePage } = mod.exports
+    const Section = ({ children }) => harness.React.createElement('section', null, children)
+    const Row = ({ children }) => harness.React.createElement('div', null, children)
+    let created = 0
+    const phone = { on: true, status: 'online', server: 'wss://relay.test/v1/link', phones: [], pairing: null }
+    const actions = {
+      phoneKeyCreate: async () => { created++; phone.connectionKeyEnabled = true; return { connectionKey: { phone: 'phone-fixture', browser: 'browser-fixture' } } },
+      phoneKeyDisable: async () => { delete phone.connectionKeyEnabled },
+    }
+    const draw = () => harness.render(harness.React.createElement(PhonePage, { roster: { phone }, actions, Section, Row }))
+    let tree = draw()
+    findAll(tree, n => n.type === 'button' && textOf(n) === 'Create connection key')[0].props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    tree = draw()
+    const inputs = findAll(tree, n => n.type === 'input')
+    assert.deepEqual(inputs.map(n => [n.props.type, n.props.readOnly, n.props.value]), [['password', true, 'phone-fixture'], ['password', true, 'browser-fixture']])
+    findAll(tree, n => n.type === 'button' && textOf(n) === 'Hide')[0].props.onClick()
+    tree = draw()
+    assert.equal(findAll(tree, n => n.type === 'input').length, 0)
+    findAll(tree, n => n.type === 'button' && textOf(n) === 'Reset connection key')[0].props.onClick()
+    tree = draw()
+    assert.equal(created, 1)
+    findAll(tree, n => n.type === 'button' && textOf(n) === 'Confirm key reset')[0].props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    tree = draw()
+    assert.equal(created, 2)
+    findAll(tree, n => n.type === 'button' && textOf(n) === 'Disable connection key')[0].props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    tree = draw()
+    assert.equal(findAll(tree, n => n.type === 'input').length, 0)
+    assert.equal(findAll(tree, n => n.type === 'button' && textOf(n) === 'Create connection key').length, 1)
+    harness.unmount()
+  })
+})
+
 test('BrowserPage collapses Allow an action form behind Allow action toggle and uses Segmented duration', async () => {
   const code = await loadBundle("export { BrowserPage } from './src/client/browser-settings.js'")
   await withGlobals(async () => {

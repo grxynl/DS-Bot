@@ -1,11 +1,13 @@
-import { parsePairingUri } from '../../../link/src/index.ts'
+import { parseConnectionKey, parsePairingUri } from '../../../link/src/index.ts'
 
 export function parsePairingInput(input: string) {
   try {
     const text = input.trim()
+    if (text.startsWith('awb1.')) return parseConnectionKey(text)
     const url = new URL(text)
     const browserLink = (url.protocol === 'https:' || url.protocol === 'http:') && url.hash.startsWith('#pair=')
-    return parsePairingUri(browserLink ? decodeURIComponent(url.hash.slice('#pair='.length)) : text)
+    const value = browserLink ? decodeURIComponent(url.hash.slice('#pair='.length)) : text
+    return value.startsWith('awb1.') ? parseConnectionKey(value) : parsePairingUri(value)
   } catch {
     throw new Error('This is not a DS Bot pairing code.')
   }

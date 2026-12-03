@@ -1,4 +1,4 @@
-import { deviceIdFor, randomToken } from './keys.ts'
+import { connectionCodeHash, deviceIdFor, randomToken } from './keys.ts'
 
 /** What each side tells the other inside the encrypted handshake. */
 export interface HandshakeHello {
@@ -107,6 +107,12 @@ interface OpenPairing {
   misses: number
 }
 
+export interface ConnectionKeys {
+  phoneHash: string
+  browserHash: string
+  revoked?: string[]
+}
+
 /**
  * The phones a computer trusts, and the one pairing code it may have open.
  * A code works once, ends after a time limit, and closes after a few wrong tries.
@@ -114,10 +120,13 @@ interface OpenPairing {
 export class DeviceRegistry {
   private readonly devices = new Map<string, PairedDevice>()
   private pairing?: OpenPairing
+  private connectionKeys?: ConnectionKeys
+  private connectionMisses = 0
+  private connectionWindow = 0
   private readonly onChange?: (devices: PairedDevice[]) => void
   private readonly now: () => number
 
-  constructor(devices: PairedDevice[] = [], onChange?: (devices: PairedDevice[]) => void, now: () => number = Date.now) {
+  constructor(devices: PairedDevice[] = [], onChange?: (devices: PairedDevice[]) => void, now: () => number = Date.now, connectionKeys?: ConnectionKeys) {
     for (const device of devices) {
       this.devices.set(device.deviceId, {
         ...device,
@@ -127,6 +136,33 @@ export class DeviceRegistry {
     }
     this.onChange = onChange
     this.now = now
+    if (connectionKeys && /^[A-Za-z0-9_-]{43}$/.test(connectionKeys.phoneHash) && /^[A-Za-z0-9_-]{43}$/.test(connectionKeys.browserHash)
+      && connectionKeys.phoneHash !== connectionKeys.browserHash) {
+      this.connectionKeys = { phoneHash: connectionKeys.phoneHash, browserHash: connectionKeys.browserHash,
+        revoked: Array.isArray(connectionKeys.revoked) ? connectionKeys.revoked.filter(id => typeof id === 'string') : [] }
+    }
+  }
+
+  connectionKeyState(): ConnectionKeys | undefined {
+    return this.connectionKeys === undefined ? undefined : { ...this.connectionKeys, revoked: [...(this.connectionKeys.revoked ?? [])] }
+  }
+
+  /** 换密钥只改变新设备的接入凭据，已信任设备继续使用各自的身份。 */
+  setConnectionKeys(value: Omit<ConnectionKeys, 'revoked'> | undefined): void {
+    if (value && (!/^[A-Za-z0-9_-]{43}$/.test(value.phoneHash) || !/^[A-Za-z0-9_-]{43}$/.test(value.browserHash)
+      || value.phoneHash === value.browserHash)) throw new Error('Invalid connection key hashes.')
+    this.connectionKeys = value === undefined ? undefined : { ...value, revoked: [...(this.connectionKeys?.revoked ?? [])] }
+    this.connectionMisses = 0
+    this.connectionWindow = this.now()
+    this.onChange?.(this.list())
+  }
+
+  private connectionOpen(): boolean {
+    if (this.now() - this.connectionWindow >= 60_000) {
+      this.connectionWindow = this.now()
+      this.connectionMisses = 0
+    }
+    return this.connectionKeys !== undefined && this.connectionMisses < 30
   }
 
   list(): PairedDevice[] {
@@ -164,11 +200,24 @@ export class DeviceRegistry {
   /** Whether a device may start a handshake: it is paired, or a pairing code is open. */
   admits(deviceId: string, identityKey: string): boolean {
     return this.matches(deviceId, identityKey) || this.pairingOpen()
+      || (this.connectionOpen() && !this.connectionKeys?.revoked?.includes(deviceId))
   }
 
   /** The check after the handshake: a paired device, or a new one that holds the open code. */
   authorize(deviceId: string, identityKey: string, hello: HandshakeHello): boolean {
     if (this.matches(deviceId, identityKey)) return true
+    // 不消耗一次性二维码；同一密钥允许每个新安装登记自己的独立公钥。
+    if (this.connectionOpen() && !this.connectionKeys?.revoked?.includes(deviceId)) {
+      const hash = connectionCodeHash(hello.pairingCode ?? '')
+      const kind = sameText(hash, this.connectionKeys!.phoneHash) ? 'phone'
+        : sameText(hash, this.connectionKeys!.browserHash) ? 'browser' : undefined
+      if (kind !== undefined) {
+        this.devices.set(deviceId, { deviceId, identityKey, name: hello.name ?? '', pairedAt: this.now(), kind })
+        this.onChange?.(this.list())
+        return true
+      }
+      this.connectionMisses += 1
+    }
     if (hello.pairingCode === undefined || !this.pairingOpen()) return false
     const pairing = this.pairing!
     const kind = sameText(hello.pairingCode, pairing.browserCode) ? 'browser' : 'phone'
@@ -178,6 +227,7 @@ export class DeviceRegistry {
       return false
     }
     this.pairing = undefined
+    if (this.connectionKeys?.revoked) this.connectionKeys.revoked = this.connectionKeys.revoked.filter(id => id !== deviceId)
     this.devices.set(deviceId, { deviceId, identityKey, name: hello.name ?? '', pairedAt: this.now(), kind })
     this.onChange?.(this.list())
     return true
@@ -185,6 +235,9 @@ export class DeviceRegistry {
 
   revoke(deviceId: string): boolean {
     const removed = this.devices.delete(deviceId)
+    if (removed && this.connectionKeys && !this.connectionKeys.revoked?.includes(deviceId)) {
+      this.connectionKeys.revoked = [...(this.connectionKeys.revoked ?? []), deviceId]
+    }
     if (removed) this.onChange?.(this.list())
     return removed
   }

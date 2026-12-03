@@ -9,6 +9,15 @@ const ZH = DESKTOP_ZH as Record<string, string>
 const MOBILE_SENSE = new Set(['New', 'Light', 'Back', 'Unknown', 'Verified'])
 
 const MOBILE_ZH: Record<string, string> = {
+  'Connect a computer': '连接电脑',
+  'Paste your computer connection key. It includes the address, so you do not need to scan a code on each device.': '粘贴电脑连接密钥，自动识别地址。换设备或重装后，再次输入即可，无需反复扫码。',
+  'Use the browser key from Settings → Connection → Phone on the computer.': '使用电脑“设置 → 连接 → 手机”生成的浏览器密钥。',
+  'Use the phone app key from Settings → Connection → Phone on the computer. This is not your model API key.': '使用电脑“设置 → 连接 → 手机”生成的手机 App 密钥，不是模型 API Key。',
+  'Connection key or pairing link': '连接密钥或配对链接',
+  'Your other devices stay connected. You can switch computers in device management.': '其他设备保持连接。在设备管理中可切换不同电脑。',
+  'Hide scanner': '收起扫码',
+  'Scan a QR code instead': '使用二维码连接',
+  'This key was reset, this device was removed, or too many attempts were made. Check the key or try again in a minute.': '密钥已重置、此设备已被移除，或尝试过于频繁。请检查密钥，或一分钟后重试。',
   'Update server': '更新服务',
   'The app update server is unavailable or its manifest is invalid. Please try again later.': '更新服务暂不可用或版本清单无效，请稍后重试。',
   'Install updates from the AI Workbench package. Update checks will appear when its release channel is enabled.': '当前使用 AI Workbench 安装包更新。专属发布通道启用后，这里会提供更新检查。',

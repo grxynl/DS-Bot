@@ -443,6 +443,8 @@ export function teamActions({ call, after, partFor, roster, ui, live, cards, hel
     phoneSet: settings => after(call('phone-set', settings)),
     phonePair: () => after(call('phone-pair')),
     phonePairCancel: () => after(call('phone-pair-cancel')),
+    phoneKeyCreate: () => after(call('phone-key-create')),
+    phoneKeyDisable: () => after(call('phone-key-disable')),
     phoneRemove: id => after(call('phone-remove', { id })),
     apiSet: settings => after(call('api-set', settings)),
     apiTokenCreate: payload => after(call('api-token-create', payload)),

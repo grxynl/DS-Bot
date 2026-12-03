@@ -1,6 +1,21 @@
 // German (de) localization for DS Bot client and DSH settings namespaces.
 
 export const DE = {
+  'Computer connection key': 'Verbindungsschlüssel des Computers',
+  'Connect without scanning': 'Ohne Scannen verbinden',
+  'Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.': 'Nutzen Sie denselben Schlüssel auf mehreren Geräten. Jedes Gerät behält seine eigene Identität und kann einzeln entfernt werden.',
+  'Create connection key': 'Verbindungsschlüssel erstellen',
+  'Reset connection key': 'Verbindungsschlüssel zurücksetzen',
+  'Confirm key reset': 'Zurücksetzen bestätigen',
+  'The old key will stop adding devices. Paired devices stay connected.': 'Mit dem alten Schlüssel können keine Geräte mehr hinzugefügt werden. Gekoppelte Geräte bleiben verbunden.',
+  'Save this key now. It is only shown once. Anyone holding it can connect to this computer.': 'Speichern Sie diesen Schlüssel jetzt. Er wird nur einmal angezeigt. Wer ihn besitzt, kann sich mit diesem Computer verbinden.',
+  'Phone app key': 'Schlüssel für die Handy-App',
+  'Browser key': 'Browserschlüssel',
+  'Copy phone key': 'App-Schlüssel kopieren',
+  'Copy browser key': 'Browserschlüssel kopieren',
+  'Key access enabled': 'Schlüsselzugriff aktiviert',
+  'Turning this off stops new key connections. Paired devices stay connected.': 'Das Deaktivieren verhindert neue Verbindungen per Schlüssel. Gekoppelte Geräte bleiben verbunden.',
+  'Disable connection key': 'Schlüsselzugriff deaktivieren',
   'Enter while running': 'Enter während der Ausführung',
   'Queue': 'Warteschlange',
   'Steer': 'Eingreifen',

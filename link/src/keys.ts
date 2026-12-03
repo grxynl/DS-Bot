@@ -27,6 +27,11 @@ export function randomToken(bytes = 32): string {
   return toBase64Url(randomBytes(bytes))
 }
 
+/** 连接口令只保存摘要；随机生成的 256 位口令不用于人的登录密码。 */
+export function connectionCodeHash(code: string): string {
+  return toBase64Url(sha256(new TextEncoder().encode(`ai-workbench:connection:v1:${code}`)))
+}
+
 const BASE64_CHUNK = 8192
 
 export function toBase64Url(bytes: Uint8Array): string {

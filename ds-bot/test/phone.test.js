@@ -123,6 +123,61 @@ test('a browser pairs with its own code and is listed by authenticated kind', as
   await link.client.close()
 })
 
+test('connection keys enroll multiple simultaneous devices and survive restart without disclosing secrets', async t => {
+  const server = await startRelayServer()
+  t.after(() => server.close())
+  const home = mkdtempSync(join(tmpdir(), 'dsb-connection-key-'))
+  writeFileSync(join(home, 'state.json'), JSON.stringify(TEAM))
+  let desk = open(home)
+  t.after(async () => { await desk.ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
+  await desk.call('phone-set', { server: server.url, on: true })
+  await until(() => desk.call('state', {}), state => state.value.phone.status === 'online')
+  const issued = await desk.call('phone-key-create', {})
+  assert.equal(issued.ok, true)
+  // Local test relays may use loopback WS; non-local exported addresses require WSS.
+  const { parseConnectionKey } = await import('../link.js')
+  const phoneOffer = parseConnectionKey(issued.value.connectionKey.phone)
+  const browserOffer = parseConnectionKey(issued.value.connectionKey.browser)
+  const transportOffer = { ...phoneOffer, server: server.url }
+  const first = phone(transportOffer, { pairingCode: phoneOffer.code, name: 'Phone one' })
+  const second = phone(transportOffer, { pairingCode: phoneOffer.code, name: 'Phone two' })
+  await Promise.all([first.client.connect(), second.client.connect()])
+  const browser = phone(transportOffer, { pairingCode: browserOffer.code, name: 'Browser' })
+  await browser.client.connect()
+  const state = (await desk.call('state', {})).value
+  assert.equal(state.phone.phones.filter(entry => entry.connected).length, 3)
+  for (const client of [first.client, second.client, browser.client]) {
+    const answer = await client.rpc('bot', { endpoint: 'state', payload: {} })
+    assert.equal(answer.ok, true)
+    assert.equal(JSON.stringify(answer).includes(phoneOffer.code), false)
+    assert.equal((await client.rpc('bot', { endpoint: 'phone-key-create', payload: {} })).ok, false)
+  }
+  assert.equal((await browser.client.rpc('bot', { endpoint: 'secret-set', payload: {} })).ok, false)
+  const stored = readFileSync(join(home, 'phone.json'), 'utf8')
+  assert.equal(stored.includes(phoneOffer.code), false)
+  assert.equal(stored.includes(browserOffer.code), false)
+  await first.client.close()
+  await second.client.close()
+  await browser.client.close()
+  await desk.ctx.dispose()
+  desk = open(home)
+  await until(() => desk.call('state', {}), state => state.value.phone.status === 'online')
+  const fresh = phone(transportOffer, { pairingCode: phoneOffer.code, name: 'Reinstalled app' })
+  await fresh.client.connect()
+  const existing = phone(transportOffer, {}, second.keys, second.token)
+  await existing.client.connect()
+  const cut = new Promise(resolve => fresh.client.onClose(resolve))
+  await desk.call('phone-remove', { id: deviceIdFor(fresh.keys.publicKey) })
+  await cut
+  await assert.rejects(phone(transportOffer, { pairingCode: phoneOffer.code }, fresh.keys, fresh.token).client.connect())
+  assert.equal((await existing.client.rpc('bot', { endpoint: 'state', payload: {} })).ok, true)
+  const rotated = await desk.call('phone-key-create', {})
+  assert.equal(rotated.ok, true)
+  await assert.rejects(phone(transportOffer, { pairingCode: phoneOffer.code }).client.connect())
+  await desk.call('phone-key-disable', {})
+  assert.equal((await existing.client.rpc('bot', { endpoint: 'state', payload: {} })).ok, true)
+})
+
 test('remote state and live polls never disclose pairing offers, including attached state', async t => {
   const home = mkdtempSync(join(tmpdir(), 'dsb-private-pairing-'))
   const view = { type: 'text', let: { pairing: 'ready', phone: { pairing: 'application data' } }, value: '$pairing' }

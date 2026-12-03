@@ -49,6 +49,21 @@ var ZH, HOST_ERRORS, HOST_ZH;
 var init_zh = __esm({
   "src/client/locales/zh.js"() {
     ZH = {
+      "Computer connection key": "电脑连接密钥",
+      "Connect without scanning": "免扫码连接",
+      "Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.": "同一密钥可用于多台设备。每台设备保留独立身份，可以单独移除。",
+      "Create connection key": "生成连接密钥",
+      "Reset connection key": "重置连接密钥",
+      "Confirm key reset": "确认重置密钥",
+      "The old key will stop adding devices. Paired devices stay connected.": "旧密钥将无法添加新设备，已配对设备继续连接。",
+      "Save this key now. It is only shown once. Anyone holding it can connect to this computer.": "请保存密钥，此处只显示一次。持有它的人可以连接这台电脑。",
+      "Phone app key": "手机 App 密钥",
+      "Browser key": "浏览器密钥",
+      "Copy phone key": "复制手机密钥",
+      "Copy browser key": "复制浏览器密钥",
+      "Key access enabled": "密钥连接已开启",
+      "Turning this off stops new key connections. Paired devices stay connected.": "关闭后不能通过密钥添加新设备，已配对设备继续连接。",
+      "Disable connection key": "关闭密钥连接",
       "Could not copy the message": "无法复制消息",
       "Reconnecting…": "正在重新连接…",
       "Reconnect": "重新连接",
@@ -3476,6 +3491,21 @@ var JA, HOST_ERRORS_JA, DSH_JA;
 var init_ja = __esm({
   "src/client/locales/ja.js"() {
     JA = {
+      "Computer connection key": "コンピューター接続キー",
+      "Connect without scanning": "スキャンせずに接続",
+      "Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.": "同じキーを複数の端末で使えます。各端末は独自の識別情報を持ち、個別に削除できます。",
+      "Create connection key": "接続キーを作成",
+      "Reset connection key": "接続キーをリセット",
+      "Confirm key reset": "キーのリセットを確認",
+      "The old key will stop adding devices. Paired devices stay connected.": "古いキーでは端末を追加できなくなります。ペアリング済みの端末は接続を維持します。",
+      "Save this key now. It is only shown once. Anyone holding it can connect to this computer.": "キーを保存してください。表示は一度だけです。このキーを持つ人はこのコンピューターに接続できます。",
+      "Phone app key": "スマートフォンアプリのキー",
+      "Browser key": "ブラウザーのキー",
+      "Copy phone key": "アプリのキーをコピー",
+      "Copy browser key": "ブラウザーのキーをコピー",
+      "Key access enabled": "キー接続は有効です",
+      "Turning this off stops new key connections. Paired devices stay connected.": "無効にするとキーによる新規接続を停止します。ペアリング済みの端末は接続を維持します。",
+      "Disable connection key": "キー接続を無効にする",
       "Enter while running": "実行中の Enter",
       "Queue": "キュー",
       "Steer": "割り込み",
@@ -7376,6 +7406,21 @@ var KO, HOST_ERRORS_KO, DSH_KO;
 var init_ko = __esm({
   "src/client/locales/ko.js"() {
     KO = {
+      "Computer connection key": "컴퓨터 연결 키",
+      "Connect without scanning": "스캔 없이 연결",
+      "Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.": "같은 키를 여러 기기에서 사용할 수 있습니다. 각 기기는 고유한 식별 정보를 유지하며 개별적으로 제거할 수 있습니다.",
+      "Create connection key": "연결 키 생성",
+      "Reset connection key": "연결 키 재설정",
+      "Confirm key reset": "키 재설정 확인",
+      "The old key will stop adding devices. Paired devices stay connected.": "기존 키로 새 기기를 추가할 수 없게 됩니다. 페어링된 기기의 연결은 유지됩니다.",
+      "Save this key now. It is only shown once. Anyone holding it can connect to this computer.": "키는 한 번만 표시됩니다. 지금 저장하세요. 키를 가진 사람은 이 컴퓨터에 연결할 수 있습니다.",
+      "Phone app key": "휴대폰 앱 키",
+      "Browser key": "브라우저 키",
+      "Copy phone key": "앱 키 복사",
+      "Copy browser key": "브라우저 키 복사",
+      "Key access enabled": "키 연결 활성화됨",
+      "Turning this off stops new key connections. Paired devices stay connected.": "끄면 키를 통한 새 연결이 중지됩니다. 페어링된 기기의 연결은 유지됩니다.",
+      "Disable connection key": "키 연결 끄기",
       "Enter while running": "실행 중 Enter",
       "Queue": "대기열",
       "Steer": "즉시 개입",
@@ -11321,6 +11366,21 @@ var ES, HOST_ERRORS_ES, DSH_ES;
 var init_es = __esm({
   "src/client/locales/es.js"() {
     ES = {
+      "Computer connection key": "Clave de conexión al ordenador",
+      "Connect without scanning": "Conectar sin escanear",
+      "Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.": "Usa la misma clave en varios dispositivos. Cada uno mantiene su propia identidad y se puede eliminar por separado.",
+      "Create connection key": "Crear clave de conexión",
+      "Reset connection key": "Restablecer clave de conexión",
+      "Confirm key reset": "Confirmar restablecimiento",
+      "The old key will stop adding devices. Paired devices stay connected.": "La clave anterior dejará de añadir dispositivos. Los dispositivos vinculados seguirán conectados.",
+      "Save this key now. It is only shown once. Anyone holding it can connect to this computer.": "Guarda esta clave ahora. Solo se muestra una vez. Cualquiera que la tenga puede conectarse a este ordenador.",
+      "Phone app key": "Clave de la aplicación móvil",
+      "Browser key": "Clave del navegador",
+      "Copy phone key": "Copiar clave móvil",
+      "Copy browser key": "Copiar clave del navegador",
+      "Key access enabled": "Acceso con clave activado",
+      "Turning this off stops new key connections. Paired devices stay connected.": "Al desactivarlo se impiden nuevas conexiones con clave. Los dispositivos vinculados seguirán conectados.",
+      "Disable connection key": "Desactivar clave de conexión",
       "Enter while running": "Enter al ejecutar",
       "Queue": "En cola",
       "Steer": "Intervenir",
@@ -15266,6 +15326,21 @@ var FR, HOST_ERRORS_FR, DSH_FR;
 var init_fr = __esm({
   "src/client/locales/fr.js"() {
     FR = {
+      "Computer connection key": "Clé de connexion à l’ordinateur",
+      "Connect without scanning": "Se connecter sans scanner",
+      "Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.": "Utilisez la même clé sur plusieurs appareils. Chacun conserve sa propre identité et peut être supprimé séparément.",
+      "Create connection key": "Créer une clé de connexion",
+      "Reset connection key": "Réinitialiser la clé de connexion",
+      "Confirm key reset": "Confirmer la réinitialisation",
+      "The old key will stop adding devices. Paired devices stay connected.": "L’ancienne clé ne permettra plus d’ajouter des appareils. Les appareils associés resteront connectés.",
+      "Save this key now. It is only shown once. Anyone holding it can connect to this computer.": "Enregistrez cette clé maintenant. Elle n’est affichée qu’une fois. Toute personne la possédant peut se connecter à cet ordinateur.",
+      "Phone app key": "Clé de l’application mobile",
+      "Browser key": "Clé du navigateur",
+      "Copy phone key": "Copier la clé mobile",
+      "Copy browser key": "Copier la clé du navigateur",
+      "Key access enabled": "Accès par clé activé",
+      "Turning this off stops new key connections. Paired devices stay connected.": "La désactivation bloque les nouvelles connexions par clé. Les appareils associés restent connectés.",
+      "Disable connection key": "Désactiver la clé de connexion",
       "Enter while running": "Entrée en cours d’exécution",
       "Queue": "File d’attente",
       "Steer": "Intervenir",
@@ -19166,6 +19241,21 @@ var DE, HOST_ERRORS_DE, DSH_DE;
 var init_de = __esm({
   "src/client/locales/de.js"() {
     DE = {
+      "Computer connection key": "Verbindungsschlüssel des Computers",
+      "Connect without scanning": "Ohne Scannen verbinden",
+      "Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.": "Nutzen Sie denselben Schlüssel auf mehreren Geräten. Jedes Gerät behält seine eigene Identität und kann einzeln entfernt werden.",
+      "Create connection key": "Verbindungsschlüssel erstellen",
+      "Reset connection key": "Verbindungsschlüssel zurücksetzen",
+      "Confirm key reset": "Zurücksetzen bestätigen",
+      "The old key will stop adding devices. Paired devices stay connected.": "Mit dem alten Schlüssel können keine Geräte mehr hinzugefügt werden. Gekoppelte Geräte bleiben verbunden.",
+      "Save this key now. It is only shown once. Anyone holding it can connect to this computer.": "Speichern Sie diesen Schlüssel jetzt. Er wird nur einmal angezeigt. Wer ihn besitzt, kann sich mit diesem Computer verbinden.",
+      "Phone app key": "Schlüssel für die Handy-App",
+      "Browser key": "Browserschlüssel",
+      "Copy phone key": "App-Schlüssel kopieren",
+      "Copy browser key": "Browserschlüssel kopieren",
+      "Key access enabled": "Schlüsselzugriff aktiviert",
+      "Turning this off stops new key connections. Paired devices stay connected.": "Das Deaktivieren verhindert neue Verbindungen per Schlüssel. Gekoppelte Geräte bleiben verbunden.",
+      "Disable connection key": "Schlüsselzugriff deaktivieren",
       "Enter while running": "Enter während der Ausführung",
       "Queue": "Warteschlange",
       "Steer": "Eingreifen",
@@ -32089,6 +32179,8 @@ function teamActions({ call: call2, after, partFor, roster, ui, live, cards, hel
     phoneSet: (settings) => after(call2("phone-set", settings)),
     phonePair: () => after(call2("phone-pair")),
     phonePairCancel: () => after(call2("phone-pair-cancel")),
+    phoneKeyCreate: () => after(call2("phone-key-create")),
+    phoneKeyDisable: () => after(call2("phone-key-disable")),
     phoneRemove: (id) => after(call2("phone-remove", { id })),
     apiSet: (settings) => after(call2("api-set", settings)),
     apiTokenCreate: (payload) => after(call2("api-token-create", payload)),
@@ -65055,6 +65147,8 @@ function PhonePage({ roster, actions, Section: Section2, Row: Row4 }) {
   const [busy, setBusy] = (0, import_react67.useState)(false);
   const [error, setError] = (0, import_react67.useState)(null);
   const [copied, setCopied] = (0, import_react67.useState)(false);
+  const [connectionKeys, setConnectionKeys] = (0, import_react67.useState)(null);
+  const [resetKey, setResetKey] = (0, import_react67.useState)(false);
   const copyTimer = (0, import_react67.useRef)(null);
   const prevState = (0, import_react67.useRef)({ on: phone.on, status: phone.status, error: phone.error });
   const [, tick] = (0, import_react67.useState)(0);
@@ -65136,6 +65230,16 @@ function PhonePage({ roster, actions, Section: Section2, Row: Row4 }) {
     }));
   };
   const online = phone.on && phone.status === "online";
+  const createKey = () => {
+    if (phone.connectionKeyEnabled && !resetKey) {
+      setResetKey(true);
+      return;
+    }
+    void run2(actions.phoneKeyCreate().then((value) => {
+      setConnectionKeys(value.connectionKey);
+      setResetKey(false);
+    }));
+  };
   let browserUrl = null;
   if (phone.pairing?.browserUri) {
     try {
@@ -65185,6 +65289,49 @@ function PhonePage({ roster, actions, Section: Section2, Row: Row4 }) {
     error ? (0, import_react67.createElement)("div", { className: "bt-connector-error bt-phone-error", role: "alert" }, error) : null,
     (0, import_react67.createElement)(
       Section2,
+      { title: t("Computer connection key") },
+      (0, import_react67.createElement)(
+        Row4,
+        { label: t("Connect without scanning"), hint: t("Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.") },
+        (0, import_react67.createElement)(
+          "button",
+          { type: "button", className: "bt-send bt-soft-sm", disabled: busy || readOnly || !online, onClick: createKey },
+          resetKey ? t("Confirm key reset") : phone.connectionKeyEnabled ? t("Reset connection key") : t("Create connection key")
+        )
+      ),
+      resetKey ? (0, import_react67.createElement)(
+        "div",
+        { className: "bt-set-row" },
+        (0, import_react67.createElement)("span", { className: "bt-set-hint" }, t("The old key will stop adding devices. Paired devices stay connected.")),
+        (0, import_react67.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm", onClick: () => setResetKey(false) }, t("Cancel"))
+      ) : null,
+      connectionKeys ? (0, import_react67.createElement)(
+        "div",
+        { className: "bt-phone-pair-copy bt-set-row" },
+        (0, import_react67.createElement)("span", { className: "bt-set-hint" }, t("Save this key now. It is only shown once. Anyone holding it can connect to this computer.")),
+        (0, import_react67.createElement)("label", null, t("Phone app key"), (0, import_react67.createElement)("input", { className: "bt-input", type: "password", readOnly: true, value: connectionKeys.phone, "aria-label": t("Phone app key"), autoComplete: "off" })),
+        (0, import_react67.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm", disabled: busy, onClick: () => copyBrowserLink(connectionKeys.phone) }, t("Copy phone key")),
+        (0, import_react67.createElement)("label", null, t("Browser key"), (0, import_react67.createElement)("input", { className: "bt-input", type: "password", readOnly: true, value: connectionKeys.browser, "aria-label": t("Browser key"), autoComplete: "off" })),
+        (0, import_react67.createElement)(
+          "div",
+          { className: "bt-phone-pair-actions" },
+          (0, import_react67.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm", disabled: busy, onClick: () => copyBrowserLink(connectionKeys.browser) }, t("Copy browser key")),
+          (0, import_react67.createElement)("a", { className: "bt-soft bt-soft-sm", href: browserPairingUrl(phone.server, connectionKeys.browser), target: "_blank", rel: "noopener noreferrer" }, t("Open in a browser"))
+        ),
+        copied ? (0, import_react67.createElement)("span", { role: "status", className: "bt-set-hint" }, t("Copied")) : null,
+        (0, import_react67.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm", onClick: () => setConnectionKeys(null) }, t("Hide"))
+      ) : null,
+      phone.connectionKeyEnabled ? (0, import_react67.createElement)(
+        Row4,
+        { label: t("Key access enabled"), hint: t("Turning this off stops new key connections. Paired devices stay connected.") },
+        (0, import_react67.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm", disabled: busy || readOnly, onClick: () => void run2(actions.phoneKeyDisable().then(() => {
+          setConnectionKeys(null);
+          setResetKey(false);
+        })) }, t("Disable connection key"))
+      ) : null
+    ),
+    (0, import_react67.createElement)(
+      Section2,
       { title: t("Pair a phone"), tour: "phone-pair" },
       phone.pairing ? (0, import_react67.createElement)(
         "div",
@@ -65223,7 +65370,7 @@ function PhonePage({ roster, actions, Section: Section2, Row: Row4 }) {
     ),
     (0, import_react67.createElement)(Section2, { title: t("Paired devices") }, phone.phones.length === 0 ? (0, import_react67.createElement)("div", { className: "bt-set-row" }, (0, import_react67.createElement)("span", { className: "bt-set-hint" }, t("No phones yet"))) : phone.phones.map((entry) => (0, import_react67.createElement)(Row4, {
       key: entry.id,
-      label: entry.kind === "browser" ? t("Web browser") : entry.name || t("Phone"),
+      label: `${entry.kind === "browser" ? t("Web browser") : entry.name || t("Phone")} · ${entry.id.slice(-8)}`,
       hint: entry.connected ? t("Connected") : t("Paired on {date}", { date: new Date(entry.pairedAt).toLocaleDateString(dateLocale(), { dateStyle: "medium" }) })
     }, (0, import_react67.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm", disabled: busy || readOnly, onClick: () => {
       if (!readOnly) void run2(actions.phoneRemove(entry.id));

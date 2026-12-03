@@ -1,6 +1,21 @@
 // Spanish (es) localization for DS Bot client and DSH settings namespaces.
 
 export const ES = {
+  'Computer connection key': 'Clave de conexión al ordenador',
+  'Connect without scanning': 'Conectar sin escanear',
+  'Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.': 'Usa la misma clave en varios dispositivos. Cada uno mantiene su propia identidad y se puede eliminar por separado.',
+  'Create connection key': 'Crear clave de conexión',
+  'Reset connection key': 'Restablecer clave de conexión',
+  'Confirm key reset': 'Confirmar restablecimiento',
+  'The old key will stop adding devices. Paired devices stay connected.': 'La clave anterior dejará de añadir dispositivos. Los dispositivos vinculados seguirán conectados.',
+  'Save this key now. It is only shown once. Anyone holding it can connect to this computer.': 'Guarda esta clave ahora. Solo se muestra una vez. Cualquiera que la tenga puede conectarse a este ordenador.',
+  'Phone app key': 'Clave de la aplicación móvil',
+  'Browser key': 'Clave del navegador',
+  'Copy phone key': 'Copiar clave móvil',
+  'Copy browser key': 'Copiar clave del navegador',
+  'Key access enabled': 'Acceso con clave activado',
+  'Turning this off stops new key connections. Paired devices stay connected.': 'Al desactivarlo se impiden nuevas conexiones con clave. Los dispositivos vinculados seguirán conectados.',
+  'Disable connection key': 'Desactivar clave de conexión',
   'Enter while running': 'Enter al ejecutar',
   'Queue': 'En cola',
   'Steer': 'Intervenir',

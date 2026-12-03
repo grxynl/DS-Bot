@@ -1,6 +1,21 @@
 // Simplified Chinese (zh) localization for DS Bot client and host messages.
 
 export const ZH = {
+  'Computer connection key': '电脑连接密钥',
+  'Connect without scanning': '免扫码连接',
+  'Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.': '同一密钥可用于多台设备。每台设备保留独立身份，可以单独移除。',
+  'Create connection key': '生成连接密钥',
+  'Reset connection key': '重置连接密钥',
+  'Confirm key reset': '确认重置密钥',
+  'The old key will stop adding devices. Paired devices stay connected.': '旧密钥将无法添加新设备，已配对设备继续连接。',
+  'Save this key now. It is only shown once. Anyone holding it can connect to this computer.': '请保存密钥，此处只显示一次。持有它的人可以连接这台电脑。',
+  'Phone app key': '手机 App 密钥',
+  'Browser key': '浏览器密钥',
+  'Copy phone key': '复制手机密钥',
+  'Copy browser key': '复制浏览器密钥',
+  'Key access enabled': '密钥连接已开启',
+  'Turning this off stops new key connections. Paired devices stay connected.': '关闭后不能通过密钥添加新设备，已配对设备继续连接。',
+  'Disable connection key': '关闭密钥连接',
   'Could not copy the message': '无法复制消息',
   'Reconnecting…': '正在重新连接…',
   'Reconnect': '重新连接',

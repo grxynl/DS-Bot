@@ -1188,6 +1188,8 @@ export function install(rt) {
         case 'phone-set':
         case 'phone-pair':
         case 'phone-pair-cancel':
+        case 'phone-key-create':
+        case 'phone-key-disable':
         case 'phone-remove':
           return ok(await rt.phoneEndpoint(endpoint, body))
         case 'api-set':

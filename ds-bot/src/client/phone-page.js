@@ -57,6 +57,8 @@ export function PhonePage({ roster, actions, Section, Row }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [copied, setCopied] = useState(false)
+  const [connectionKeys, setConnectionKeys] = useState(null)
+  const [resetKey, setResetKey] = useState(false)
   const copyTimer = useRef(null)
   const prevState = useRef({ on: phone.on, status: phone.status, error: phone.error })
   const [, tick] = useState(0)
@@ -124,6 +126,13 @@ export function PhonePage({ roster, actions, Section, Row }) {
     }))
   }
   const online = phone.on && phone.status === 'online'
+  const createKey = () => {
+    if (phone.connectionKeyEnabled && !resetKey) { setResetKey(true); return }
+    void run(actions.phoneKeyCreate().then(value => {
+      setConnectionKeys(value.connectionKey)
+      setResetKey(false)
+    }))
+  }
   let browserUrl = null
   if (phone.pairing?.browserUri) {
     try { browserUrl = browserPairingUrl(phone.server, phone.pairing.browserUri) } catch { /* malformed server URL */ }
@@ -147,6 +156,24 @@ export function PhonePage({ roster, actions, Section, Row }) {
         h('input', { className: 'bt-input', value: server, placeholder: 'wss://relay.dsbot.app/v1/link', spellCheck: false, 'aria-label': t('Server'), onChange: event => setServer(event.target.value), onKeyDown: event => { if (event.key === 'Enter') saveServer() } }),
         h('button', { type: 'button', className: 'bt-soft bt-soft-sm', disabled: busy || readOnly || server.trim() === phone.server, onClick: saveServer }, t('Save'))) : null),
     error ? h('div', { className: 'bt-connector-error bt-phone-error', role: 'alert' }, error) : null,
+    h(Section, { title: t('Computer connection key') },
+      h(Row, { label: t('Connect without scanning'), hint: t('Use the same key on multiple devices. Each device keeps its own identity and can be removed separately.') },
+        h('button', { type: 'button', className: 'bt-send bt-soft-sm', disabled: busy || readOnly || !online, onClick: createKey },
+          resetKey ? t('Confirm key reset') : phone.connectionKeyEnabled ? t('Reset connection key') : t('Create connection key'))),
+      resetKey ? h('div', { className: 'bt-set-row' }, h('span', { className: 'bt-set-hint' }, t('The old key will stop adding devices. Paired devices stay connected.')),
+        h('button', { type: 'button', className: 'bt-soft bt-soft-sm', onClick: () => setResetKey(false) }, t('Cancel'))) : null,
+      connectionKeys ? h('div', { className: 'bt-phone-pair-copy bt-set-row' },
+        h('span', { className: 'bt-set-hint' }, t('Save this key now. It is only shown once. Anyone holding it can connect to this computer.')),
+        h('label', null, t('Phone app key'), h('input', { className: 'bt-input', type: 'password', readOnly: true, value: connectionKeys.phone, 'aria-label': t('Phone app key'), autoComplete: 'off' })),
+        h('button', { type: 'button', className: 'bt-soft bt-soft-sm', disabled: busy, onClick: () => copyBrowserLink(connectionKeys.phone) }, t('Copy phone key')),
+        h('label', null, t('Browser key'), h('input', { className: 'bt-input', type: 'password', readOnly: true, value: connectionKeys.browser, 'aria-label': t('Browser key'), autoComplete: 'off' })),
+        h('div', { className: 'bt-phone-pair-actions' },
+          h('button', { type: 'button', className: 'bt-soft bt-soft-sm', disabled: busy, onClick: () => copyBrowserLink(connectionKeys.browser) }, t('Copy browser key')),
+          h('a', { className: 'bt-soft bt-soft-sm', href: browserPairingUrl(phone.server, connectionKeys.browser), target: '_blank', rel: 'noopener noreferrer' }, t('Open in a browser'))),
+        copied ? h('span', { role: 'status', className: 'bt-set-hint' }, t('Copied')) : null,
+        h('button', { type: 'button', className: 'bt-soft bt-soft-sm', onClick: () => setConnectionKeys(null) }, t('Hide'))) : null,
+      phone.connectionKeyEnabled ? h(Row, { label: t('Key access enabled'), hint: t('Turning this off stops new key connections. Paired devices stay connected.') },
+        h('button', { type: 'button', className: 'bt-soft bt-soft-sm', disabled: busy || readOnly, onClick: () => void run(actions.phoneKeyDisable().then(() => { setConnectionKeys(null); setResetKey(false) })) }, t('Disable connection key'))) : null),
     h(Section, { title: t('Pair a phone'), tour: 'phone-pair' }, phone.pairing
       ? h('div', { className: 'bt-phone-pair' },
         h(QrCode, { text: phone.pairing.uri }),
@@ -173,7 +200,7 @@ export function PhonePage({ roster, actions, Section, Row }) {
       ? h('div', { className: 'bt-set-row' }, h('span', { className: 'bt-set-hint' }, t('No phones yet')))
       : phone.phones.map(entry => h(Row, {
         key: entry.id,
-        label: entry.kind === 'browser' ? t('Web browser') : entry.name || t('Phone'),
+        label: `${entry.kind === 'browser' ? t('Web browser') : entry.name || t('Phone')} · ${entry.id.slice(-8)}`,
         hint: entry.connected ? t('Connected') : t('Paired on {date}', { date: new Date(entry.pairedAt).toLocaleDateString(dateLocale(), { dateStyle: 'medium' }) }),
       }, h('button', { type: 'button', className: 'bt-soft bt-soft-sm', disabled: busy || readOnly, onClick: () => { if (!readOnly) void run(actions.phoneRemove(entry.id)) } }, t('Remove'))))))
 }

@@ -2645,6 +2645,9 @@ function deviceIdFor(publicKey) {
 function randomToken(bytes = 32) {
   return toBase64Url(randomBytes2(bytes));
 }
+function connectionCodeHash(code) {
+  return toBase64Url(sha2562(new TextEncoder().encode(`ai-workbench:connection:v1:${code}`)));
+}
 var BASE64_CHUNK = 8192;
 function toBase64Url(bytes) {
   if (typeof Buffer !== "undefined") {
@@ -7616,9 +7619,12 @@ function parsePairingUri(uri) {
 var DeviceRegistry = class {
   devices = /* @__PURE__ */ new Map();
   pairing;
+  connectionKeys;
+  connectionMisses = 0;
+  connectionWindow = 0;
   onChange;
   now;
-  constructor(devices = [], onChange, now = Date.now) {
+  constructor(devices = [], onChange, now = Date.now, connectionKeys) {
     for (const device of devices) {
       this.devices.set(device.deviceId, {
         ...device,
@@ -7628,6 +7634,31 @@ var DeviceRegistry = class {
     }
     this.onChange = onChange;
     this.now = now;
+    if (connectionKeys && /^[A-Za-z0-9_-]{43}$/.test(connectionKeys.phoneHash) && /^[A-Za-z0-9_-]{43}$/.test(connectionKeys.browserHash) && connectionKeys.phoneHash !== connectionKeys.browserHash) {
+      this.connectionKeys = {
+        phoneHash: connectionKeys.phoneHash,
+        browserHash: connectionKeys.browserHash,
+        revoked: Array.isArray(connectionKeys.revoked) ? connectionKeys.revoked.filter((id) => typeof id === "string") : []
+      };
+    }
+  }
+  connectionKeyState() {
+    return this.connectionKeys === void 0 ? void 0 : { ...this.connectionKeys, revoked: [...this.connectionKeys.revoked ?? []] };
+  }
+  /** 换密钥只改变新设备的接入凭据，已信任设备继续使用各自的身份。 */
+  setConnectionKeys(value) {
+    if (value && (!/^[A-Za-z0-9_-]{43}$/.test(value.phoneHash) || !/^[A-Za-z0-9_-]{43}$/.test(value.browserHash) || value.phoneHash === value.browserHash)) throw new Error("Invalid connection key hashes.");
+    this.connectionKeys = value === void 0 ? void 0 : { ...value, revoked: [...this.connectionKeys?.revoked ?? []] };
+    this.connectionMisses = 0;
+    this.connectionWindow = this.now();
+    this.onChange?.(this.list());
+  }
+  connectionOpen() {
+    if (this.now() - this.connectionWindow >= 6e4) {
+      this.connectionWindow = this.now();
+      this.connectionMisses = 0;
+    }
+    return this.connectionKeys !== void 0 && this.connectionMisses < 30;
   }
   list() {
     return [...this.devices.values()].map((device) => ({
@@ -7660,11 +7691,21 @@ var DeviceRegistry = class {
   }
   /** Whether a device may start a handshake: it is paired, or a pairing code is open. */
   admits(deviceId, identityKey) {
-    return this.matches(deviceId, identityKey) || this.pairingOpen();
+    return this.matches(deviceId, identityKey) || this.pairingOpen() || this.connectionOpen() && !this.connectionKeys?.revoked?.includes(deviceId);
   }
   /** The check after the handshake: a paired device, or a new one that holds the open code. */
   authorize(deviceId, identityKey, hello) {
     if (this.matches(deviceId, identityKey)) return true;
+    if (this.connectionOpen() && !this.connectionKeys?.revoked?.includes(deviceId)) {
+      const hash = connectionCodeHash(hello.pairingCode ?? "");
+      const kind2 = sameText(hash, this.connectionKeys.phoneHash) ? "phone" : sameText(hash, this.connectionKeys.browserHash) ? "browser" : void 0;
+      if (kind2 !== void 0) {
+        this.devices.set(deviceId, { deviceId, identityKey, name: hello.name ?? "", pairedAt: this.now(), kind: kind2 });
+        this.onChange?.(this.list());
+        return true;
+      }
+      this.connectionMisses += 1;
+    }
     if (hello.pairingCode === void 0 || !this.pairingOpen()) return false;
     const pairing = this.pairing;
     const kind = sameText(hello.pairingCode, pairing.browserCode) ? "browser" : "phone";
@@ -7674,12 +7715,16 @@ var DeviceRegistry = class {
       return false;
     }
     this.pairing = void 0;
+    if (this.connectionKeys?.revoked) this.connectionKeys.revoked = this.connectionKeys.revoked.filter((id) => id !== deviceId);
     this.devices.set(deviceId, { deviceId, identityKey, name: hello.name ?? "", pairedAt: this.now(), kind });
     this.onChange?.(this.list());
     return true;
   }
   revoke(deviceId) {
     const removed = this.devices.delete(deviceId);
+    if (removed && this.connectionKeys && !this.connectionKeys.revoked?.includes(deviceId)) {
+      this.connectionKeys.revoked = [...this.connectionKeys.revoked ?? [], deviceId];
+    }
     if (removed) this.onChange?.(this.list());
     return removed;
   }
@@ -8121,6 +8166,31 @@ var HostLink = class {
     this.socket.send(encodeControlFrame(createControlFrame(type, payload), this.limits));
   }
 };
+
+// src/connection-key.ts
+var PREFIX = "awb1.";
+var MAX_LENGTH = 4096;
+function checkedOffer(offer) {
+  const parsed = parsePairingUri(pairingUri(offer));
+  const server = new URL(parsed.server);
+  const local = server.protocol === "ws:" && ["localhost", "127.0.0.1", "[::1]"].includes(server.hostname);
+  if (server.protocol !== "wss:" && !local || server.username || server.password || server.search || server.hash || !/^[A-Za-z0-9_-]{43}$/.test(parsed.code)) throw new Error("Invalid computer connection key.");
+  return parsed;
+}
+function connectionKey(offer) {
+  const encoded = PREFIX + toBase64Url(new TextEncoder().encode(pairingUri(checkedOffer(offer))));
+  if (encoded.length > MAX_LENGTH) throw new Error("Invalid computer connection key.");
+  return encoded;
+}
+function parseConnectionKey(input) {
+  try {
+    const text = input.trim();
+    if (!text.startsWith(PREFIX) || text.length > MAX_LENGTH) throw new Error();
+    return checkedOffer(parsePairingUri(new TextDecoder("utf-8", { fatal: true }).decode(fromBase64Url(text.slice(PREFIX.length)))));
+  } catch {
+    throw new Error("Invalid computer connection key.");
+  }
+}
 
 // node_modules/@noble/ciphers/esm/_arx.js
 var _utf8ToBytes = (str) => Uint8Array.from(str.split("").map((c) => c.charCodeAt(0)));
@@ -9713,6 +9783,8 @@ export {
   SecureMessageCodec,
   SecureTransport,
   acceptNegotiatedCapabilities,
+  connectionCodeHash,
+  connectionKey,
   controlFrameTypes,
   createControlFrame,
   createMessage,
@@ -9733,6 +9805,7 @@ export {
   messageTypes,
   openPushEnvelope,
   pairingUri,
+  parseConnectionKey,
   parsePairingUri,
   parsePushEnvelope,
   randomToken,
