@@ -109,11 +109,39 @@ function hostSchedule() {
       }
       if (target !== undefined) task.target = target
       if (active !== undefined) task.status = active ? 'active' : 'paused'
+      for (const field of ['title', 'prompt']) if (request.patch[field] !== undefined) task.record[field] = request.patch[field]
+      if (timing !== undefined) {
+        task.record.kind = timing.kind
+        if (timing.daily) Object.assign(task.record, { time: timing.daily.time, timeZone: timing.daily.time_zone })
+      }
       task.updatedAt = stamp()
       return { ...task.record, target: task.target, status: task.status, updatedAt: task.updatedAt }
     },
   }
 }
+
+test('editing preserves task identity and paused state, rejects stale revisions and foreign targets', async (t) => {
+  const schedule = hostSchedule()
+  const { ctx, home, call } = setup({ schedule })
+  t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
+  await call('schedule-create', { target: 'm1', title: 'Daily', prompt: 'Old', when: { kind: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' } })
+  const before = (await call('schedules', {})).value.tasks[0]
+  await call('schedule-pause', { sessionId: 'm1', id: before.id, active: false })
+  const paused = (await call('schedules', {})).value.tasks[0]
+  const body = { sessionId: 'm1', id: before.id, expectedUpdatedAt: paused.updatedAt, title: 'Edited', prompt: 'New', when: { kind: 'daily', time: '10:15', timeZone: 'Asia/Shanghai' } }
+  const answer = await call('schedule-update', body)
+  assert.equal(answer.ok, true, JSON.stringify(answer))
+  const after = answer.value.tasks[0]
+  assert.equal(after.id, before.id)
+  assert.equal(after.status, 'paused')
+  assert.equal(after.prompt, 'New')
+  assert.equal(after.time, '10:15:00')
+  assert.equal(schedule.tasks.size, 1)
+  assert.equal((await call('schedule-update', { ...body, prompt: 'Stale' })).ok, false)
+  assert.equal((await call('schedule-update', { ...body, sessionId: 'w2', expectedUpdatedAt: after.updatedAt })).ok, false)
+  assert.equal((await call('schedule-update', { ...body, expectedUpdatedAt: undefined })).ok, false)
+  assert.equal((await call('schedules', {})).value.tasks[0].prompt, 'New')
+})
 
 function setup(services = {}, team = TEAM, existingHome) {
   const home = existingHome ?? mkdtempSync(join(tmpdir(), 'dsb-schedules-'))

@@ -1209,6 +1209,7 @@ export function install(rt) {
         case 'schedule-create':
         case 'schedule-delete':
         case 'schedule-pause':
+        case 'schedule-update':
           await rt.load()
           return ok(await rt.scheduleEndpoint(endpoint, body, { remote }))
         case 'memory-view':

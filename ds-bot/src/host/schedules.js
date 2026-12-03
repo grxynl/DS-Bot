@@ -370,7 +370,7 @@ export function install(rt) {
       tasks.push({ ...entry, sessionId, ...owner, state })
     }
     // DSH 0.2.1 keeps tasks by Session and has no pause.
-    return { available: true, canPause: hostWide(service), tasks }
+    return { available: true, canPause: hostWide(service), canEdit: hostWide(service), tasks }
   }
 
   const endpoints = {
@@ -438,6 +438,31 @@ export function install(rt) {
       const selector = selectorOf(body.when)
       if (hostWide(service)) await service.create({ title, prompt, timing: timingOf(selector), target: { kind: 'session', sessionId } })
       else await service.create(sessionId, { title, prompt, ...selector })
+      return schedulesView()
+    },
+    // 用户编辑必须携带读取时的版本；并发修改不自动覆盖，目标与暂停状态保持原值。
+    async 'schedule-update'(body) {
+      if (service === null || !hostWide(service)) throw invalid('This host does not support editing tasks')
+      const entry = await teamTask(body.id, body.sessionId)
+      if (entry === undefined || entry.status === 'ended') throw invalid('No editable task')
+      if (!Object.hasOwn(body, 'expectedUpdatedAt') || body.expectedUpdatedAt !== (entry.updatedAt ?? null)) throw invalid('The task changed. Reload it before saving.')
+      const title = String(body.title ?? '').trim()
+      const prompt = String(body.prompt ?? '').trim()
+      if (!title || title.length > MAX_TITLE || !prompt) throw invalid('A valid title and prompt are required')
+      const patch = {}
+      if (title !== entry.title) patch.title = title
+      if (prompt !== entry.prompt) patch.prompt = prompt
+      if (body.when !== undefined) {
+        const timing = timingOf(selectorOf(body.when))
+        const previous = requestOf(entry)
+        if (previous !== null) { delete previous.title; delete previous.prompt }
+        if (previous === null || JSON.stringify(timingOf(previous)) !== JSON.stringify(timing)) patch.timing = timing
+      }
+      if (Object.keys(patch).length === 0) return schedulesView()
+      const result = await service.edit({ id: entry.id, action: 'update', expectedUpdatedAt: entry.updatedAt ?? null, patch })
+      if (result?.code === 'schedule_conflict') throw invalid('The task changed. Reload it before saving.')
+      if (result?.code === 'schedule_not_found') throw invalid('No such task')
+      if (result?.code) throw invalid(`Task update failed: ${result.code}`)
       return schedulesView()
     },
     async 'schedule-delete'(body) {
