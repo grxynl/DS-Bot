@@ -1,0 +1,9 @@
+model_provider = "magpie"
+model = "group/group"
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+[model_providers.magpie]
+name = "Magpie"
+base_url = "http://127.0.0.1:3425/v1"
+wire_api = "responses"

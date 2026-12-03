@@ -1,0 +1,63 @@
+services:
+  team:
+    image: ai-workbench-runtime:0.4.2-dsh0.2.2rc5
+    container_name: ai-workbench-team
+    hostname: ai-workbench-106
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    mem_limit: 2g
+    pids_limit: 384
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      DSH_HOST: "127.0.0.1"
+      DSH_LISTEN_PORT: "18881"
+      DSH_TRUSTED_HOST: "localhost,127.0.0.1"
+      DSH_TELEMETRY_DISABLED: "1"
+      CODEX_HOME: /data/codex
+      TZ: Asia/Shanghai
+    volumes:
+      - /home/grx/deploy/ai-workbench/team-data:/data
+      - /home/grx/deploy/ai-workbench/workspace:/workspace
+      - /home/grx/deploy/ai-workbench/integrations:/opt/workbench-integrations:ro
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:18881/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      start_period: 120s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+  relay:
+    image: ai-workbench-runtime:0.4.2-dsh0.2.2rc5
+    container_name: ai-workbench-relay
+    entrypoint: [node, /opt/workbench-link/server/main.ts]
+    user: "1000:1000"
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 64
+    environment:
+      HOST: "127.0.0.1"
+      PORT: "18887"
+      DSBOT_LINK_DATA: /relay/devices.json
+      DSBOT_LINK_TRUST_PROXY: "1"
+      DSBOT_LINK_MAX_SOCKETS: "64"
+      DSBOT_LINK_MAX_LINKS: "32"
+      DSBOT_LINK_MAX_NEW_DEVICES_PER_HOUR: "12"
+    volumes:
+      - /home/grx/deploy/ai-workbench/relay-data:/relay
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:18887/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
