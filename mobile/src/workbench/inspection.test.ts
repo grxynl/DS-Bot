@@ -261,11 +261,15 @@ test('schedule interpretation never turns a missing or pending service into avai
       {
         id: 'schedule-1',
         sessionId: 'sess-current',
+        kind: 'daily',
+        time: '09:00:00.000',
+        timeZone: 'Asia/Shanghai',
+        scheduledAt: '2030-01-01T01:00:00.000Z',
         botId: 'bot-1',
         title: 'StockPro 每日巡检',
         prompt,
+        status: 'active',
         state: 'scheduled',
-        timing: { kind: 'daily', time: '09:00:00', time_zone: 'Asia/Shanghai' },
       },
       { id: 'schedule-bad' },
       'junk',
@@ -280,8 +284,9 @@ test('schedule interpretation never turns a missing or pending service into avai
     roomId: undefined,
     title: 'StockPro 每日巡检',
     prompt,
+    status: 'active',
     state: 'scheduled',
-    timing: { kind: 'daily', time: '09:00:00', timeZone: 'Asia/Shanghai' },
+    timing: { kind: 'daily', time: '09:00:00.000', timeZone: 'Asia/Shanghai' },
   }])
   assert.deepEqual(interpretSchedulesView({ available: false, pending: true }), { state: 'pending' })
   assert.deepEqual(interpretSchedulesView({ available: false, restartRequired: true }), { state: 'restart-required' })
@@ -319,9 +324,14 @@ test('uncertain schedule create reconciles against typed upstream tasks', () => 
     tasks: [{
       id: 'schedule-1',
       sessionId: 'sess-current',
+      kind: 'daily',
+      time: '09:00:00.000',
+      timeZone: 'Asia/Shanghai',
+      scheduledAt: '2030-01-01T01:00:00.000Z',
+      status: 'active',
+      state: 'scheduled',
       title: 'StockPro 每日巡检',
       prompt,
-      timing: { kind: 'daily', time: '09:00:00', time_zone: 'Asia/Shanghai' },
     }],
   })
   assert.equal(created.state, 'available')
@@ -333,6 +343,7 @@ test('uncertain schedule create reconciles against typed upstream tasks', () => 
     when: { kind: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
   })
   assert.equal(match?.scheduleId, 'schedule-1')
+  assert.equal(match?.status, 'active')
   assert.equal(findMatchingScheduleTask(created.tasks, {
     sessionId: 'sess-other',
     title: 'StockPro 每日巡检',

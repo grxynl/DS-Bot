@@ -88,6 +88,9 @@ export interface ScheduleTaskSummary {
   roomId?: string
   title?: string
   prompt?: string
+  /** Upstream active/paused/ended flag used by schedule-pause. */
+  status?: string
+  /** Derived display state from `schedules` (scheduled/overdue/paused/finished). */
   state?: string
   timing: DailyScheduleWhen | null
 }
@@ -466,11 +469,12 @@ function mapScheduleTask(value: unknown): ScheduleTaskSummary | null {
   const entry = value as Record<string, unknown>
   if (typeof entry.id !== 'string' || entry.id === '') return null
   if (typeof entry.sessionId !== 'string' || entry.sessionId === '') return null
-  const timingRaw = typeof entry.timing === 'object' && entry.timing !== null ? entry.timing as Record<string, unknown> : null
-  const timing: DailyScheduleWhen | null = timingRaw?.kind === 'daily'
-    && typeof timingRaw.time === 'string'
-    && typeof timingRaw.time_zone === 'string'
-    ? { kind: 'daily', time: timingRaw.time, timeZone: timingRaw.time_zone }
+  // DSH catalog entries are `ScheduleRecord & { target, status, ... }`: a daily
+  // record carries flat `kind`, `time` and `timeZone`, not a nested timing object.
+  const timing: DailyScheduleWhen | null = entry.kind === 'daily'
+    && typeof entry.time === 'string'
+    && typeof entry.timeZone === 'string'
+    ? { kind: 'daily', time: entry.time, timeZone: entry.timeZone }
     : null
   const sessionId = typeof entry.sessionId === 'string' ? entry.sessionId : null
   return {
@@ -480,6 +484,7 @@ function mapScheduleTask(value: unknown): ScheduleTaskSummary | null {
     roomId: typeof entry.roomId === 'string' ? entry.roomId : undefined,
     title: typeof entry.title === 'string' ? entry.title : undefined,
     prompt: typeof entry.prompt === 'string' ? entry.prompt : undefined,
+    status: typeof entry.status === 'string' ? entry.status : undefined,
     state: typeof entry.state === 'string' ? entry.state : undefined,
     timing,
   }
