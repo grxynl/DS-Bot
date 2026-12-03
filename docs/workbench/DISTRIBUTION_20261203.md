@@ -3,17 +3,17 @@
 ## 已上线入口
 
 - 下载页：<https://api.grxynl.com/aiapp/>
-- 安装包：<https://api.grxynl.com/aiapp/releases/0.4.3/AI-Workbench-0.4.3-android.apk>
+- 安装包：<https://api.grxynl.com/aiapp/releases/0.4.4/AI-Workbench-0.4.4-android.apk>
 - 更新清单：<https://api.grxynl.com/aiapp/latest-android.json>
-- 校验文件：<https://api.grxynl.com/aiapp/releases/0.4.3/SHA256SUMS.txt>
+- 校验文件：<https://api.grxynl.com/aiapp/releases/0.4.4/SHA256SUMS.txt>
 
-版本0.4.3 / code400399，包名 `app.datacenter.mobile`。APK 40,814,004 bytes，
-SHA-256 `79582caa227eac8cf198c45294311cf68988bb1d7afd6f68f7b99125217c93ee`。
+版本0.4.4 / code400499，包名 `app.datacenter.mobile`。APK 40,820,907 bytes，
+SHA-256 `cffe91114bd5d2c143d4ca6a28f94e69196e23dfd4e23475e505fb83868039e9`。
 原正式证书SHA-256仍为 `fbd33fd5ae30814e2cf9e5ed0bc4746ff18eda8284f68e05815f18497a10e972`。
-APK构建源码提交 `d7fd91f2a8bd5f82ad6724c866b7e255401942d4`。
+APK构建源码提交 `81f21a1d7ba6e2757d73ecf96a9d2bfd1e5709d3`。
 
-0.4.4已生成同签名候选包，但106在上传前出现SSH握手和HTTP超时，公网隧道530，
-未切换本清单。候选身份、验证和恢复发布步骤见[0.4.4回执](RELEASE_0.4.4_20261203.md)。
+0.4.4已发布。106上传前曾出现SSH握手和HTTP超时，公网隧道530，恢复后完成发布；
+公网完整APK大小与SHA-256验证通过，0.4.3能识别0.4.4。版本身份、验证和恢复经过见[0.4.4回执](RELEASE_0.4.4_20261203.md)。
 
 ## 服务器与域名
 
