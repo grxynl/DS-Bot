@@ -9,6 +9,9 @@ DS Bot 的模型、Codex CLI / DSH、群聊、审批、定时任务、通知与�
 [外网下载与更新服务](DISTRIBUTION_20261203.md)：已上线 <https://api.grxynl.com/aiapp/>。
 [106服务器团队、Magpie与私有中转](SERVER_20261203.md)。
 
+[0.4.4网站入口与返回导航](RELEASE_0.4.4_20261203.md)已完成代码、测试和同签名APK；
+106在发布前失去SSH/HTTP响应，尚未切换公网版本，当前已发布版本仍为0.4.3。
+
 ## 使用106服务器团队
 
 1. 从下载页安装0.4.3，或在旧版“我的 → 应用更新”检查升级；无需卸载现有App。
@@ -120,7 +123,7 @@ Windows Android 需要 JDK21、SDK36、NDK27.1.12297006、CMake3.31.6。
 `scripts/workbench/build-android.ps1` 接收 `-SdkRoot`、`-JavaHome`、`-Keystore`、
 `-PasswordFile`、可选 `-Proxy`，默认构建 arm64。签名引用原 DataCenter 持久密钥，
 不复制或重建密钥。产物位于 `mobile/android/app/build/outputs/apk/release/app-release.apk`。
-包名 `app.datacenter.mobile`、版本0.4.3；同签名覆盖安装保留系统应用身份，旧本地档案
+包名 `app.datacenter.mobile`，当前源码版本0.4.4（待发布）；同签名覆盖安装保留系统应用身份，旧本地档案
 不自动迁移。正式签名应为 `fbd33fd5ae30814e2cf9e5ed0bc4746ff18eda8284f68e05815f18497a10e972`。
 
 Android 支持上游后台同步、实时保活、UnifiedPush；系统权限和厂商省电策略影响投递。
