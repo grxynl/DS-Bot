@@ -1,4 +1,11 @@
 export const RELEASE_NOTES = [{
+  version: '0.4.2',
+  date: '2026-12-03',
+  notes: {
+    zh: { items: ['下载和应用更新统一迁至 api.grxynl.com/aiapp/。', '使用同签名安装包覆盖升级，更新入口无需配对电脑。'] },
+    en: { items: ['Downloads and app updates now use api.grxynl.com/aiapp/.', 'Signed in-place upgrades remain accessible before pairing a computer.'] },
+  },
+}, {
   version: '0.4.1',
   date: '2026-12-03',
   notes: {

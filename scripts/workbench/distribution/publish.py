@@ -21,7 +21,7 @@ def publish(root: Path, apk: Path, metadata: dict, origin: str) -> dict:
         raise ValueError("Invalid version")
     if metadata.get("packageName") != PACKAGE or metadata.get("signerSha256") != EXPECTED_SIGNER:
         raise ValueError("Unrecognized package or signing identity")
-    if origin != "https://app.grxynl.com":
+    if origin != "https://api.grxynl.com/aiapp":
         raise ValueError("Unexpected distribution origin")
     size = apk.stat().st_size
     if not 0 < size <= 256 * 1024 * 1024:
@@ -85,7 +85,7 @@ def landing(manifest: dict) -> str:
 <a class="download" href="{url}">下载 Android 安装包 <span>↓</span></a>
 <div class="meta">v{version} · {size:.1f} MB · Android 7+ · arm64</div>
 <section class="features"><article><span class="num">01 / CONVERSATION</span><strong>对话与协作</strong><p>连接电脑上的 Bot 团队，随时查看进度、回复问题、处理审批。</p></article><article><span class="num">02 / PROJECTS</span><strong>项目与自检</strong><p>按项目配置数据入口和 AI 会话，手动巡检或安排每日任务。</p></article><article><span class="num">03 / UPDATES</span><strong>持续更新</strong><p>App 自动检查新版本。进入“我的 → 应用更新”，下载并确认安装。</p></article></section>
-<details><summary>安装与校验</summary><p>首次安装请按 Android 提示允许此来源安装。旧版用户使用同签名包覆盖安装；账号和项目入口请在新 App 中配置。若应用商店之外的安装被企业策略限制，请联系设备管理员。</p><p>APK SHA-256：<br><code>{digest}</code></p><a href="/releases/{version}/SHA256SUMS.txt">下载校验文件</a> · <a href="/latest-android.json">版本清单</a><p>AI 执行和定时任务需要电脑端运行并完成配对；通知送达取决于系统权限与后台设置。</p></details>
+<details><summary>安装与校验</summary><p>首次安装请按 Android 提示允许此来源安装。旧版用户使用同签名包覆盖安装；账号和项目入口请在新 App 中配置。若应用商店之外的安装被企业策略限制，请联系设备管理员。</p><p>APK SHA-256：<br><code>{digest}</code></p><a href="/aiapp/releases/{version}/SHA256SUMS.txt">下载校验文件</a> · <a href="/aiapp/latest-android.json">版本清单</a><p>AI 执行和定时任务需要电脑端运行并完成配对；通知送达取决于系统权限与后台设置。</p></details>
 <footer>AI Workbench · Based on DS Bot / Apache-2.0 · grxynl.com</footer></main></body></html>'''
 
 
@@ -94,7 +94,7 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--apk", type=Path, required=True)
     parser.add_argument("--metadata", type=Path, required=True)
-    parser.add_argument("--origin", default="https://app.grxynl.com")
+    parser.add_argument("--origin", default="https://api.grxynl.com/aiapp")
     args = parser.parse_args()
     result = publish(args.root, args.apk, json.loads(args.metadata.read_text(encoding="utf-8-sig")), args.origin)
     print(json.dumps({key: result[key] for key in ["version", "sha256", "size", "apkUrl"]}, ensure_ascii=False))

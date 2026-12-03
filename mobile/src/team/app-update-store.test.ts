@@ -55,7 +55,7 @@ before(async () => {
       return nextResolve(specifier, context)
     },
     load(url, context, nextLoad) {
-      if (url === 'mock:upd:../workbench/release.ts') return { format: 'module', shortCircuit: true, source: "export const WORKBENCH_UPDATES_ENABLED = true; export const WORKBENCH_UPDATE_BASE = 'https://app.grxynl.com'; export const WORKBENCH_ANDROID_PACKAGE = 'app.datacenter.mobile'" }
+      if (url === 'mock:upd:../workbench/release.ts') return { format: 'module', shortCircuit: true, source: "export const WORKBENCH_UPDATES_ENABLED = true; export const WORKBENCH_UPDATE_BASE = 'https://api.grxynl.com/aiapp'; export const WORKBENCH_ANDROID_PACKAGE = 'app.datacenter.mobile'" }
       if (url === 'mock:upd:react') {
         return { format: 'module', shortCircuit: true, source: `export const useState = (x) => [x, () => {}]; export const useEffect = () => {}` }
       }
@@ -215,7 +215,7 @@ test('cold-start check hydrates persisted verified APK snapshot without re-fetch
     updateMirror: '',
     updateSnapshot: JSON.stringify({
       appVersion: '0.3.10',
-      mirror: 'https://app.grxynl.com',
+      mirror: 'https://api.grxynl.com/aiapp',
       checkedAt: Date.now() - 10_000,
       status: 'available',
       release: SAMPLE_RELEASE,
@@ -242,7 +242,7 @@ test('unpaired startup uses the built-in distribution origin and package identit
   let checked: any
   mocks.checkImpl = async input => { checked = input; return { status: 'up-to-date' } }
   await updateStore.checkForAppUpdate({ manual: false })
-  assert.equal(checked.customMirror, 'https://app.grxynl.com')
+  assert.equal(checked.customMirror, 'https://api.grxynl.com/aiapp')
   assert.equal(checked.mirrorOnly, true)
   assert.equal(checked.expectedPackageName, 'app.datacenter.mobile')
 })
