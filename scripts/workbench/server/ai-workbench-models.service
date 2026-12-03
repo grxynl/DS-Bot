@@ -1,0 +1,10 @@
+[Unit]
+Description=Synchronize AI Workbench model catalog from local Magpie
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/grx/deploy/ai-workbench
+ExecStart=/usr/bin/python3 /home/grx/deploy/ai-workbench/config/sync_magpie.py
+TimeoutStartSec=90
+UMask=0077
+NoNewPrivileges=true

@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh AI Workbench model catalog every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+AccuracySec=15s
+Unit=ai-workbench-models.service
+
+[Install]
+WantedBy=timers.target

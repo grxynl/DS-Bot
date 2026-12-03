@@ -19,7 +19,10 @@ DS Bot 的模型、Codex CLI / DSH、群聊、审批、定时任务、通知与�
    管理页为 `https://api.grxynl.com/aiapp/console/`，需要DSH的登录会话，匿名返回401。
 4. 浏览器客户端在 <https://api.grxynl.com/aiapp/web/>；从管理页选择“在浏览器中打开”或
    “复制浏览器链接”配对。手机码与浏览器码用途不同。配对链接属于短期凭据，不要公开。
-5. 当前默认模型为 `Magpie · group/group`。手机关闭不影响服务器上的任务运行。
+5. 当前默认模型为 `group/group`（显示“低价组 · routing group”）。点击聊天顶部Bot名称，
+   在“模型”里选择其他模型。菜单从106的Magpie官方目录每5分钟同步，当前有36个模型条目，
+   包括DeepSeek、GLM、Kimi、GPT、Claude等；仍经Magpie路由。同步目录不会改掉Bot手动选中的模型。
+   手机关闭不影响服务器上的任务运行。
    业务只读凭据、项目绑定与实际每日巡检任务仍需配置，尚未产出生产巡检报告。
 
 ## 可选：连接Windows电脑

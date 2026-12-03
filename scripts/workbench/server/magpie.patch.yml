@@ -1,17 +1,6 @@
 # The existing server Magpie owns credentials and model routing.
-- id: llm-pi-ai
-  config:
-    providers:
-      magpie:
-        displayName: Magpie
-        apiKeyEnv: WORKBENCH_MAGPIE_LOCAL_KEY
-        api: openai-responses
-        baseURL: http://127.0.0.1:3425/v1
-        models:
-          - id: group/group
-            name: Magpie · group/group
-            contextWindow: 131072
-            maxTokens: 8192
+# sync_magpie.py fills the public profile patch with the official exported catalog.
+# Do not put llm-pi-ai in this home overlay: it would lock the Models editor.
 - id: agent-default-model
   config:
     provider: magpie
