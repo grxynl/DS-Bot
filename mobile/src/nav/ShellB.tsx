@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as SecureStore from '../storage'
 import { onPrefsChange, readPrefs } from '../store.ts'
 import { canBackOpenDrawer } from './drawer-back.ts'
+import { ChatVisibility } from './chat-visibility.ts'
 import { Drawer, useDrawer } from './Drawer.tsx'
 import { useTeam } from '../team/context.tsx'
 import { useAppUpdate } from '../team/app-update-store.ts'
@@ -288,12 +289,13 @@ function SettingsSheet() {
 // A notice that lands while the app is open shows as a banner at the top when
 // it belongs to another chat; while backgrounded on Android it posts a native
 // system notification. Opening a chat clears any system notification for it.
-function NoticeBanner() {
+function NoticeBanner({ chatVisible, onOpen }: { chatVisible: boolean; onOpen: (target: ChatTarget) => void }) {
   const { p } = useTheme()
   const { team, computer, hello, onFeed } = useTeam()
   const navigation = useNavigation<NavigationProp<ParamListBase>>()
   const insets = useSafeAreaInsets()
   const [notice, setNotice] = useState<{ text: string; target: ChatTarget; seq: number } | null>(null)
+  useEffect(() => { setNotice(null) }, [computer?.hostDeviceId])
   const banners = useRef(true)
   const fallbackRef = useRef<string | undefined>(undefined)
   const hostIdRef = useRef<string>('')
@@ -315,14 +317,14 @@ function NoticeBanner() {
   useEffect(() => {
     const clearActive = () => {
       if (AppState.currentState !== 'active') return
-      const active = activeChatTarget(navigation.getState(), fallbackRef.current)
+      const active = chatVisible ? activeChatTarget(navigation.getState(), fallbackRef.current) : undefined
       void clearChatNotifications(hostIdRef.current, active)
     }
     clearActive()
     const offNav = navigation.addListener('state', clearActive)
     const offApp = AppState.addEventListener('change', next => { if (next === 'active') clearActive() })
     return () => { offNav(); offApp.remove() }
-  }, [navigation, fallbackId, computer?.hostDeviceId])
+  }, [navigation, fallbackId, computer?.hostDeviceId, chatVisible])
   useEffect(() => {
     if (onFeed === undefined) return
     let seq = 0
@@ -333,7 +335,7 @@ function NoticeBanner() {
         ? { kind: 'room', id: entry.roomId }
         : { kind: 'bot', id: entry.botId ?? '' }
       if (!target.id) return
-      const active = activeChatTarget(navigation.getState(), fallbackRef.current)
+      const active = chatVisible ? activeChatTarget(navigation.getState(), fallbackRef.current) : undefined
       if (AppState.currentState !== 'active') {
         const entryBoot = typeof (entry as { boot?: unknown }).boot === 'string' && (entry as { boot: string }).boot.length > 0
           ? (entry as { boot: string }).boot
@@ -357,10 +359,10 @@ function NoticeBanner() {
       setNotice({ text, target, seq: mine })
       setTimeout(() => setNotice(current => (current?.seq === mine ? null : current)), 8000)
     })
-  }, [onFeed, navigation])
+  }, [onFeed, navigation, chatVisible])
   if (notice === null) return null
   return (
-    <Pressable accessibilityRole="button" onPress={() => { openChat(navigation, notice.target); setNotice(null) }}
+    <Pressable accessibilityRole="button" onPress={() => { onOpen(notice.target); setNotice(null) }}
       style={[{ position: 'absolute', top: insets.top + 8, left: 12, right: 12, zIndex: 10, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: p.card, borderColor: p.accent, borderWidth: 1 }, shadow(2)]}>
       <Text style={[typeScale.small, { color: p.ink }]} numberOfLines={2}>{notice.text}</Text>
     </Pressable>
@@ -376,7 +378,6 @@ function Inner({ initial }: { initial: ChatTarget | null }) {
   const { p } = useTheme()
   return (
     <View style={{ flex: 1 }}>
-    <NoticeBanner />
     <Stack.Navigator initialRouteName="Chat" screenOptions={{ headerShown: false, animation: PUSH, contentStyle: { backgroundColor: p.main } }}>
       <Stack.Screen name="Chat" component={ChatScreenB} initialParams={initial ?? undefined} />
       <Stack.Screen name="BotDetails" component={BotDetails} />
@@ -462,6 +463,7 @@ export default function ShellB({ openLink, onOpenLinkHandled }: { openLink?: Ope
   const computers = useContext(ComputersCtx)
   const [tab, setTab] = useState<WorkbenchTab>('chat')
   const [notices, setNotices] = useState<NoticeEntry[]>([])
+  useEffect(() => { setNotices([]) }, [computer?.hostDeviceId])
   useEffect(() => {
     if (!onFeed) return
     return onFeed((event, data) => {
@@ -515,16 +517,19 @@ export default function ShellB({ openLink, onOpenLinkHandled }: { openLink?: Ope
     else navigation.navigate(name, params)
   }
   return (
-    <Drawer width={width} content={<DrawerContent />} edgeEnabled={top === 'Chat'} backOpens={() => tab === 'chat' && canBackOpenDrawer(navigation.getState())}>
+    <Drawer width={width} content={<DrawerContent />} edgeEnabled={top === 'Chat' && tab === 'chat'} backOpens={() => tab === 'chat' && canBackOpenDrawer(navigation.getState())}>
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
-          <View style={{ flex: 1, display: tab === 'chat' ? 'flex' : 'none' }}>
-            <ErrorBoundary><Inner initial={initialTarget} /></ErrorBoundary>
-          </View>
+          <ChatVisibility.Provider value={tab === 'chat'}>
+            <View style={{ flex: 1, display: tab === 'chat' ? 'flex' : 'none' }}>
+              <ErrorBoundary><Inner initial={initialTarget} /></ErrorBoundary>
+            </View>
+          </ChatVisibility.Provider>
           {tab !== 'chat' ? <View style={StyleSheet.absoluteFill}>
             <WorkbenchScreen tab={tab} unpaired={computer === null} notices={notices} onConnect={computers.add}
               onOpenChat={openChatTab} onOpenScreen={openScreen} />
           </View> : null}
+          <NoticeBanner chatVisible={tab === 'chat'} onOpen={openChatTab} />
         </View>
         {tab !== 'chat' || top === 'Chat' ? <WorkbenchTabs tab={tab} onChange={setTab} pending={pending} /> : null}
       </View>

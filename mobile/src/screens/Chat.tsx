@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ActivityIndicator, Dimensions, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, StyleSheet, Text, View, ScrollView, type ListRenderItem } from 'react-native'
 import { useIsFocused, useNavigation } from '@react-navigation/native'
+import { useChatVisibility } from '../nav/chat-visibility.ts'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Haptics from 'expo-haptics'
 import { downloadFile } from '../team/file-download'
@@ -387,7 +388,9 @@ export function ChatView({ bot, room, agent, focus, focusToken, header, onMissin
   }
   const { onFeed, online } = useTeam()
   const hostId = computer?.hostDeviceId ?? ''
-  const isFocused = useIsFocused()
+  const routeFocused = useIsFocused()
+  const chatVisible = useChatVisibility()
+  const isFocused = routeFocused && chatVisible
   const focusedRef = useRef(isFocused)
   focusedRef.current = isFocused
   const latestAt = useMemo(() => {
