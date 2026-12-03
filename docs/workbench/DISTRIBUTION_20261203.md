@@ -3,14 +3,14 @@
 ## 已上线入口
 
 - 下载页：<https://api.grxynl.com/aiapp/>
-- 安装包：<https://api.grxynl.com/aiapp/releases/0.4.2/AI-Workbench-0.4.2-android.apk>
+- 安装包：<https://api.grxynl.com/aiapp/releases/0.4.3/AI-Workbench-0.4.3-android.apk>
 - 更新清单：<https://api.grxynl.com/aiapp/latest-android.json>
-- 校验文件：<https://api.grxynl.com/aiapp/releases/0.4.2/SHA256SUMS.txt>
+- 校验文件：<https://api.grxynl.com/aiapp/releases/0.4.3/SHA256SUMS.txt>
 
-版本0.4.2 / code400299，包名 `app.datacenter.mobile`。APK 40,775,589 bytes，
-SHA-256 `f723e69421cdedc9468da7e3ef23178c285bbc323bc292e0a44589d7d50f8cb9`。
+版本0.4.3 / code400399，包名 `app.datacenter.mobile`。APK 40,814,004 bytes，
+SHA-256 `79582caa227eac8cf198c45294311cf68988bb1d7afd6f68f7b99125217c93ee`。
 原正式证书SHA-256仍为 `fbd33fd5ae30814e2cf9e5ed0bc4746ff18eda8284f68e05815f18497a10e972`。
-APK构建源码提交 `9fb99d300750c1a045fc651f93da706cbaba711c`。
+APK构建源码提交 `d7fd91f2a8bd5f82ad6724c866b7e255401942d4`。
 
 ## 服务器与域名
 
@@ -42,11 +42,26 @@ APK构建源码提交 `9fb99d300750c1a045fc651f93da706cbaba711c`。
 更新清单必须匹配包名、合法大小、SHA-256和同源HTTPS下载地址；错误清单/网络故障明确报错，
 不会降级到GitHub或误称最新。下载时流式验证SHA-256，交由Android系统确认安装，系统继续校验签名。
 
-0.4.0首版关闭了更新通道，0.4.1内置旧域名；已安装这两个版本的设备需手动覆盖安装一次0.4.2。
+0.4.0首版关闭了更新通道，0.4.1内置旧域名；已安装这两个版本的设备需手动覆盖安装一次0.4.3。
 之后从App内检查并下载安装；不能静默绕过Android授权或安装确认。保留原签名和包名，
 不需要卸载现有应用。
 
-## 验证
+0.4.3将HTTP状态、网络失败和无效清单区分显示，并给出实际请求的清单地址。支持误填完整
+`latest-android.json`地址时自动归一，提供“恢复默认更新地址并重试”。用户手机此前报错的具体网络原因
+没有真机证据，不能把有效清单检查当成其手机已恢复。
+
+## 0.4.3验证与下载截断修复
+
+- 签名验证v2/v3通过，aapt确认包名、versionName0.4.3和versionCode400399，正式签名与旧版一致。
+- 清单200且无缓存；实际App更新解析逻辑请求线上清单：current0.4.2→available0.4.3，current0.4.3→up-to-date。
+- 本机完整下载连续两次在约4.3MB被截断。网关日志有`pwritev()`短写，原因是慢客户端令代理临时缓冲超过
+  网关`/tmp`的16MB配额。`scripts/workbench/server/nginx.conf`下载路由改为`proxy_buffering off`；
+  通过`nginx -t`和reload后，经同一公网HTTPS链路完整下载40,814,004 bytes，SHA-256与已签名APK一致。
+  下载流直接计算hash，不生成额外安装包副本；TLS完整验证，DNS按下述已确认公网IP解析。
+- 网页已发布相同版本，真实公网配对及管理交互通过；原手机配对保留。
+- 无Android真机连接，系统安装确认、手机DNS/网络、锁屏通知和OEM保活没有真机通过结论。
+
+## 0.4.2迁移验证（历史）
 
 - 0.4.1发布前移动完整测试293/293；本次0.4.2地址变更TypeScript及更新/存储/发布/打包相关测试29/29、发布器2/2通过。
 - 实际release APK构建、包名/versionCode/versionName检查、签名校验通过，APK内Expo配置同为0.4.2；
