@@ -1,7 +1,6 @@
 import type { TeamState } from '../connection.ts'
 import {
   checkProjectBinding,
-  findMatchingScheduleTask,
   resolveChatSession,
   type ScheduleCreatePayload,
   type ScheduleServiceState,
@@ -75,12 +74,28 @@ export function reconciledScheduleTask(
   sessionId: string,
 ): ScheduleTaskSummary | null {
   if (state?.state !== 'available') return null
-  return findMatchingScheduleTask(state.tasks, {
-    sessionId,
-    title: payload.title,
-    prompt: payload.prompt,
-    when: payload.when,
-  })
+  const stablePrompt = stableSchedulePrompt(payload.prompt)
+  return state.tasks.find(task =>
+    task.sessionId === sessionId
+    && task.title === payload.title
+    && stableSchedulePrompt(task.prompt ?? '') === stablePrompt
+    && task.timing?.kind === payload.when.kind
+    && task.timing.time.slice(0, 5) === payload.when.time
+    && task.timing.timeZone === payload.when.timeZone) ?? null
+}
+
+/**
+ * Generated "请求时间" and request-id metadata change on every reseed but are
+ * not schedule content. Ignore only those generated lines when matching an
+ * existing task, so the same project template reconciles across app restarts.
+ */
+export function stableSchedulePrompt(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .filter(line => !/^\s*-\s*(请求时间|创建请求标识)：/.test(line))
+    .map(line => line.trimEnd())
+    .join('\n')
+    .trim()
 }
 
 /** WebView may follow links inside the configured business origin; anything else needs a user tap outside the page. */

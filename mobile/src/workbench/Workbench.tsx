@@ -49,6 +49,7 @@ import {
   type ProjectsSnapshot,
 } from './store.ts'
 import { validateBusinessUrl } from './projects.ts'
+import { clearPendingSchedule, readPendingSchedule, writePendingSchedule, type PendingSchedule } from './pending-schedule.ts'
 import {
   projectBindingState,
   projectIdFromName,
@@ -484,7 +485,11 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [scheduleState, setScheduleState] = useState<ScheduleServiceState | null>(null)
-  const [pendingOutcome, setPendingOutcome] = useState<ScheduleCreatePayload | null>(null)
+  const [pending, setPending] = useState<PendingSchedule | null>(null)
+  const [pendingReadBlocked, setPendingReadBlocked] = useState(true)
+  const reconcileOnce = useRef<string | null>(null)
+  const scopeRef = useRef({ hostId: connectedHostId, projectId: project.id })
+  scopeRef.current = { hostId: connectedHostId, projectId: project.id }
   const requestId = useRef(buildInspectionRequestId(project.id))
   const session = project.binding ? resolveChatSession(team, project.binding) : null
   const sessionId = session?.ok ? session.sessionId : null
@@ -499,7 +504,8 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
     setTimeZone(DEFAULT_SCHEDULE_TIME_ZONE)
     setPrompt(buildDailyInspectionPrompt({ project }))
     setPromptEdited(false)
-    setPendingOutcome(null)
+    setPending(null)
+    setPendingReadBlocked(false)
   }, [project.id])
 
   const loadSchedules = async (): Promise<ScheduleServiceState> => {
@@ -508,6 +514,25 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
     return state
   }
   useEffect(() => { if (ready) void loadSchedules().catch(() => setScheduleState(null)) }, [ready, call, project.id])
+  useEffect(() => {
+    let live = true
+    setPending(null)
+    setPendingReadBlocked(true)
+    if (connectedHostId === null) return
+    void readPendingSchedule(connectedHostId, project.id).then(entry => {
+      if (!live) return
+      setPendingReadBlocked(false)
+      if (entry !== null) {
+        setPending(entry)
+        setNotice('发现上次未确认的每日任务创建，正在对账。')
+      }
+    }).catch(() => {
+      if (!live) return
+      setPendingReadBlocked(true)
+      setError('待确认任务状态无法读取；为避免重复创建，已暂停创建。')
+    })
+    return () => { live = false }
+  }, [connectedHostId, project.id])
 
   const resetPrompt = (next: 'inspection' | 'subscription') => {
     setMode(next)
@@ -548,32 +573,55 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
     } finally { setBusy(null) }
   }
 
-  const checkPending = async (payload: ScheduleCreatePayload, expectedSession: string, previousUncertain: boolean): Promise<boolean> => {
+  const pendingSignature = (entry: PendingSchedule): string => `${entry.hostId}:${entry.projectId}:${entry.createdAt}`
+  const isCurrentScope = (hostId: string, projectId: string): boolean => scopeRef.current.hostId === hostId && scopeRef.current.projectId === projectId
+
+  const checkPending = async (record: PendingSchedule, previousUncertain: boolean): Promise<boolean> => {
+    if (!isCurrentScope(record.hostId, record.projectId)) return false
     try {
       const after = await loadSchedules()
-      const match = reconciledScheduleTask(after, payload, expectedSession)
+      if (!isCurrentScope(record.hostId, record.projectId)) return false
+      const match = reconciledScheduleTask(after, record.payload, record.sessionId)
       if (match !== null) {
-        setPendingOutcome(null)
-        setNotice(previousUncertain ? '已通过对账确认任务存在，无需再次提交。' : `已确认每日任务：${match.title ?? payload.title}`)
+        try {
+          await clearPendingSchedule(record.hostId, record.projectId)
+          if (!isCurrentScope(record.hostId, record.projectId)) return true
+          setPending(null)
+          setNotice(previousUncertain ? '已通过对账确认任务存在，无需再次提交。' : `已确认每日任务：${match.title ?? record.payload.title}`)
+        } catch {
+          if (isCurrentScope(record.hostId, record.projectId)) setNotice('任务已确认，但未能清除待确认记录；创建仍会保持锁定，重启后会再次核对。')
+        }
         return true
       }
-      setPendingOutcome(payload)
+      setPending(record)
       setNotice(previousUncertain ? '提交结果未知，对账未找到任务；未自动重试，请稍后重新检查。' : '已提交，但尚未在任务列表中看到；请稍后重新检查。')
       return false
     } catch (failure) {
-      setPendingOutcome(payload)
+      if (!isCurrentScope(record.hostId, record.projectId)) return false
+      setPending(record)
       setError(`结果待确认：${String((failure as Error)?.message ?? failure)}。未自动重试。`)
       return false
     }
   }
 
+  useEffect(() => {
+    if (pending === null || !ready) return
+    const signature = pendingSignature(pending)
+    if (reconcileOnce.current === signature) return
+    reconcileOnce.current = signature
+    void checkPending(pending, true)
+  }, [pending, ready])
+
   const createSchedule = async () => {
-    if (pendingOutcome !== null) { setError('上一次提交仍在等待对账，不能重复创建。'); return }
+    if (pending !== null || pendingReadBlocked) { setError('上一次提交仍在等待对账，不能重复创建。'); return }
     const failure = preflight('schedule')
-    if (failure !== null || sessionId === null) { setError(failure ?? '当前会话不可用'); return }
+    if (failure !== null || sessionId === null || connectedHostId === null) { setError(failure ?? '当前会话不可用'); return }
+    const scopeHost = connectedHostId
+    const scopeProject = project.id
     setBusy('schedule'); setError(null); setNotice(null)
     try {
       const state = await loadSchedules()
+      if (!isCurrentScope(scopeHost, scopeProject)) return
       const plan = buildDailyInspectionSchedulePlan({ binding: project.binding, connectedHostId, team, title, prompt, time, timeZone, scheduleState: state })
       if (!plan.ok) { setError(scheduleReason(plan.reason)); return }
       const payload: ScheduleCreatePayload = plan.payload
@@ -582,29 +630,54 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
         setNotice(`已存在相同任务：${existing.title ?? payload.title}；没有重复创建。`)
         return
       }
-      let dispatched = false
+      const record: PendingSchedule = { hostId: scopeHost, projectId: scopeProject, sessionId, payload, createdAt: Date.now() }
+      try {
+        await writePendingSchedule(record)
+      } catch {
+        setError('无法保存待确认任务状态，未提交创建。')
+        return
+      }
+      if (!isCurrentScope(scopeHost, scopeProject)) {
+        await clearPendingSchedule(scopeHost, scopeProject).catch(() => {})
+        return
+      }
+      setPending(record)
+      reconcileOnce.current = pendingSignature(record)
       let uncertain = false
       try {
         await call(plan.endpoint, payload)
-        dispatched = true
       } catch (failure) {
         uncertain = true
-        setError(String((failure as Error)?.message ?? failure))
+        if (isCurrentScope(scopeHost, scopeProject)) setError(String((failure as Error)?.message ?? failure))
       }
-      if (dispatched || uncertain) await checkPending(payload, sessionId, uncertain)
+      await checkPending(record, uncertain)
     } catch (failure) {
-      setError(`${String((failure as Error)?.message ?? failure)}。${pendingOutcome === null ? '尚未提交创建请求。' : '提交结果仍待确认。'}`)
+      if (isCurrentScope(scopeHost, scopeProject)) {
+        setError(`${String((failure as Error)?.message ?? failure)}。${pending === null ? '尚未提交创建请求。' : '提交结果仍待确认。'}`)
+      }
     } finally { setBusy(null) }
   }
 
   const recheckOutcome = async () => {
-    if (pendingOutcome === null || sessionId === null) return
+    if (pending === null) return
     setBusy('schedule'); setError(null); setNotice(null)
-    try { await checkPending(pendingOutcome, sessionId, true) } finally { setBusy(null) }
+    try { await checkPending(pending, true) } finally { setBusy(null) }
   }
 
-  const manageTask = async (task: ScheduleTaskSummary, endpoint: 'schedule-pause' | 'schedule-delete') => {
+  const clearOutcome = async () => {
+    if (pending === null) return
+    setBusy('schedule'); setError(null)
+    try {
+      await clearPendingSchedule(pending.hostId, pending.projectId)
+      setPending(null)
+      setNotice('已结束本次未确认的创建；不会自动重试。')
+    } catch (failure) {
+      setError(`无法清除待确认记录：${String((failure as Error)?.message ?? failure)}`)
+    } finally { setBusy(null) }
+  }
+const manageTask = async (task: ScheduleTaskSummary, endpoint: 'schedule-pause' | 'schedule-delete') => {
     if (task.sessionId === null) { setError('任务没有可识别的会话，不能安全修改'); return }
+    if (endpoint === 'schedule-pause' && !isTaskPausable(task)) { setError('只有运行中或已暂停的任务可以暂停或恢复'); return }
     setBusy('schedule'); setError(null)
     try {
       const active = endpoint === 'schedule-pause' ? !isTaskActive(task) : false
@@ -639,9 +712,9 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
       {notice ? <Text style={[typeScale.small, { color: p.green }]}>{notice}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <TextButton label={busy === 'send' ? '提交中…' : '发送一次'} disabled={busy !== null || !ready} onPress={() => void send()} primary />
-        <TextButton label={busy === 'schedule' ? '检查中…' : '创建每日任务'} disabled={busy !== null || !ready || pendingOutcome !== null} onPress={() => void createSchedule()} />
-        {pendingOutcome !== null ? <TextButton label="重新检查" disabled={busy !== null} onPress={() => void recheckOutcome()} /> : null}
-        {pendingOutcome !== null ? <TextButton label="已核对，结束本次创建" disabled={busy !== null} onPress={() => { setPendingOutcome(null); setNotice('已结束本次未确认的创建；不会自动重试。'); }} /> : null}
+        <TextButton label={busy === 'schedule' ? '检查中…' : '创建每日任务'} disabled={busy !== null || !ready || pending !== null || pendingReadBlocked} onPress={() => void createSchedule()} />
+        {pending !== null ? <TextButton label="重新检查" disabled={busy !== null} onPress={() => void recheckOutcome()} /> : null}
+        {pending !== null ? <TextButton label="已核对，结束本次创建" disabled={busy !== null} onPress={() => void clearOutcome()} /> : null}
       </View>
       <Text style={[typeScale.caption, { color: p.ink3 }]}>创建前会核对同名同内容任务；提交结果不确定时只做对账，不自动重试。</Text>
       {scheduleTasks.length > 0 ? (
@@ -652,7 +725,7 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
               <Text style={[typeScale.small, { color: p.ink }]} numberOfLines={2}>{task.title ?? '未命名任务'} · {scheduleStatusLabel(task)}</Text>
               <Text style={[typeScale.caption, { color: p.ink3 }]}>{task.timing ? `每日 ${task.timing.time} ${task.timing.timeZone}` : '时间未知'}</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                {scheduleCanPause(scheduleState) ? <TextButton label={isTaskActive(task) ? '暂停' : '恢复'} disabled={busy !== null} onPress={() => void manageTask(task, 'schedule-pause')} /> : null}
+                {scheduleCanPause(scheduleState) && isTaskPausable(task) ? <TextButton label={isTaskActive(task) ? '暂停' : '恢复'} disabled={busy !== null} onPress={() => void manageTask(task, 'schedule-pause')} /> : null}
                 <TextButton label="删除" disabled={busy !== null} onPress={() => void manageTask(task, 'schedule-delete')} />
               </View>
             </View>
@@ -661,7 +734,10 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
       ) : scheduleState?.state !== 'available' || scheduleState.tasks.length === 0 ? (
         <View style={{ gap: 8 }}>
           <Text style={[typeScale.caption, { color: p.ink3 }]}>{scheduleState === null ? '尚未读取定时任务。' : scheduleState.state !== 'available' ? scheduleUnavailableText(scheduleState) : '这里会显示该会话已创建的任务。'}</Text>
-          <TextButton label="管理全部定时任务" onPress={() => onOpenScreen('Schedules', { botId: project.binding?.kind === 'bot' ? project.binding.targetId : undefined, sessionId: sessionId ?? undefined })} />
+          <TextButton label="管理全部定时任务" onPress={() => onOpenScreen('Schedules', {
+            ...(project.binding?.kind === 'bot' ? { botId: project.binding.targetId } : { roomId: project.binding?.targetId }),
+            sessionId: sessionId ?? undefined,
+          })} />
         </View>
       ) : null}
     </View></Card>
@@ -669,6 +745,10 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
 }
 function isTaskActive(task: { state?: string; status?: string }): boolean {
   return task.state === 'scheduled' || task.state === 'overdue' || task.status === 'active'
+}
+
+function isTaskPausable(task: { status?: string }): boolean {
+  return task.status === 'active' || task.status === 'paused'
 }
 
 function bindingReason(state: ReturnType<typeof projectBindingState>): string {
@@ -775,27 +855,29 @@ function MineScreen({ unpaired, onConnect, onOpenScreen }: WorkbenchScreenProps)
   const computers = useContext(ComputersCtx)
   const bots = team?.bots ?? []
   const models = team?.models ?? []
+  const open = (name: string) => unpaired ? onConnect() : onOpenScreen(name)
+  const value = (connected: string) => unpaired ? '需连接电脑' : connected
   return (
     <View style={{ flex: 1 }}>
       <WorkbenchHeader title="我的" caption="AI Workbench · 电脑、团队与设置" />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <MineSection title="电脑">
           <MineRow label="当前电脑" value={computer?.name ?? (unpaired ? '未配对' : '未连接')} onPress={() => unpaired ? onConnect() : onOpenScreen('Computers')} />
-          <MineRow label="链接状态" value={unpaired ? '未配对' : online ? '已连接' : '离线'} onPress={() => onOpenScreen('Computers')} />
+          <MineRow label="链接状态" value={unpaired ? '需连接电脑' : online ? '已连接' : '离线'} onPress={() => unpaired ? onConnect() : onOpenScreen('Computers')} />
           <MineRow label="添加或切换电脑" onPress={computers.add} />
         </MineSection>
         <MineSection title="团队">
-          <MineRow label="Bot" value={String(bots.length)} onPress={() => onOpenScreen('Settings')} />
-          <MineRow label="模型" value={String(models.length)} onPress={() => onOpenScreen('Providers')} />
-          <MineRow label="模型服务商" value={hello ? '已连接主机' : '未知'} onPress={() => onOpenScreen('Providers')} />
-          <MineRow label="连接器" onPress={() => onOpenScreen('Connectors')} />
-          <MineRow label="能力" onPress={() => onOpenScreen('Capabilities')} />
-          <MineRow label="Bot 配置" onPress={() => onOpenScreen('Settings')} />
+          <MineRow label="Bot" value={value(String(bots.length))} onPress={() => open('Settings')} />
+          <MineRow label="模型" value={value(String(models.length))} onPress={() => open('Providers')} />
+          <MineRow label="模型服务商" value={value(hello ? '已连接主机' : '未知')} onPress={() => open('Providers')} />
+          <MineRow label="连接器" value={unpaired ? '需连接电脑' : undefined} onPress={() => open('Connectors')} />
+          <MineRow label="能力" value={unpaired ? '需连接电脑' : undefined} onPress={() => open('Capabilities')} />
+          <MineRow label="Bot 配置" value={unpaired ? '需连接电脑' : undefined} onPress={() => open('Settings')} />
         </MineSection>
         <MineSection title="设置">
-          <MineRow label="通知" onPress={() => onOpenScreen('NotificationsSettings')} />
-          <MineRow label="应用设置" onPress={() => onOpenScreen('Settings')} />
-          <MineRow label="关于" onPress={() => onOpenScreen('About')} />
+          <MineRow label="通知" value={unpaired ? '需连接电脑' : undefined} onPress={() => open('NotificationsSettings')} />
+          <MineRow label="应用设置" value={unpaired ? '需连接电脑' : undefined} onPress={() => open('Settings')} />
+          <MineRow label="关于" value={unpaired ? '需连接电脑' : undefined} onPress={() => open('About')} />
         </MineSection>
       </ScrollView>
     </View>

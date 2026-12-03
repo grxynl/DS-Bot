@@ -7,6 +7,7 @@ import {
   reconciledScheduleTask,
   scheduleTasksForSession,
   sortedProjects,
+  stableSchedulePrompt,
   WORKBENCH_TABS,
 } from './ui-state.ts'
 import type { ScheduleServiceState } from './inspection.ts'
@@ -68,6 +69,24 @@ test('schedule catalog uses normalized timing and stable task identity', () => {
     target: 'bot-1',
     title: '巡检',
     prompt: '只读巡检',
+    when: { kind: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
+  }, 'bot-1')?.scheduleId, 's1')
+})
+
+test('duplicate schedule matching ignores generated request time and request id lines', () => {
+  const first = '【项目】\n- 名称：StockPro\n- 请求时间：2026-12-03 09:00（Asia/Shanghai）\n- 创建请求标识：inspection:1（仅创建时元数据）\n【边界】\n- 只读'
+  const later = '【项目】\n- 名称：StockPro\n- 请求时间：2026-12-04 10:00（Asia/Shanghai）\n- 创建请求标识：inspection:2（仅创建时元数据）\n【边界】\n- 只读'
+  assert.equal(stableSchedulePrompt(first), stableSchedulePrompt(later))
+  assert.doesNotMatch(stableSchedulePrompt(first), /请求时间|创建请求标识/)
+  const state: ScheduleServiceState = {
+    state: 'available',
+    canPause: true,
+    tasks: [{ scheduleId: 's1', sessionId: 'bot-1', status: 'active', state: 'scheduled', title: '巡检', prompt: first, timing: { kind: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' } }],
+  }
+  assert.equal(reconciledScheduleTask(state, {
+    target: 'bot-1',
+    title: '巡检',
+    prompt: later,
     when: { kind: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
   }, 'bot-1')?.scheduleId, 's1')
 })
