@@ -2,6 +2,11 @@
 
 # DS Bot
 
+> **AI Workbench product fork:** the independent React Native project workspace is
+> documented in [Workbench setup and upstream upgrades](docs/workbench/README.md).
+> This repository preserves DS Bot v0.4.5 and its Apache-2.0 history; fork app releases
+> have their own version and signing identity. The upstream README follows below.
+
 English | [中文](README.zh.md) · [Docs](docs/README.md) · [Vision](docs/vision.md) · [Known issues](docs/known-issues.md) · [Contributing](CONTRIBUTING.md)
 
 ![version](https://img.shields.io/badge/version-v0.4.5-blue) ![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-4D6BFE) ![license](https://img.shields.io/badge/license-Apache_2.0-green)

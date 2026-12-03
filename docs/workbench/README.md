@@ -57,6 +57,9 @@ env_vars = ["STOCKPRO_READ_TOKEN", "DATACENTER_READ_TOKEN", "DATACENTER_CONSUMER
 ```
 
 工具名称：`workbench_projects`、`workbench_inspect`、`workbench_read`。
+本机 Codex 实测能发现并注册这些 MCP 工具，但当前 CLI 设置要求审批，且审批策略为
+`never`，调用被客户端拒绝。请在你选用的 CLI/主机里为这三个只读工具配置正常审批，
+本项目不会自动更改已有工具权限。直连测试覆盖协议与错误处理，不等于已获得业务访问权限。
 给巡检 Bot 的补充指令：先列出项目，再读取 StockPro 和 DataCenter；通过 DataCenter
 官方日历确定上个交易日；将取数时间与业务时间分别记录。任何接口错误、401、超时、
 缺失产品或缺失消费回执都保留未知。读取成功不证明数据完整，排队修复不证明修好。

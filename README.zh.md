@@ -2,6 +2,11 @@
 
 # DS Bot
 
+> **AI Workbench 产品分支：**独立 React Native AI 项目工作台，见
+> [启动、只读巡检、构建与官方升级](docs/workbench/README.md)。本仓库保留
+> DS Bot v0.4.5 的 Apache-2.0 许可与 Git 历史，移动端使用独立版本及签名身份。
+> 以下为上游项目说明。
+
 [English](README.md) | 中文 · [文档导航](docs/README.md) · [愿景](docs/vision.zh.md) · [已知问题](docs/known-issues.zh.md) · [参与开发](CONTRIBUTING.zh.md)
 
 ![版本](https://img.shields.io/badge/版本-v0.4.5-blue) ![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-4D6BFE) ![许可](https://img.shields.io/badge/许可-Apache_2.0-green)
