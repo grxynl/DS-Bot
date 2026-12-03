@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import { readPrefs, writePrefs } from '../store.ts'
-import { formatMegabytes, LATEST_RELEASE_URL } from '../team/app-update.ts'
+import { formatMegabytes } from '../team/app-update.ts'
 import { saveUpdateMirror, useAppUpdate } from '../team/app-update-store.ts'
 import { t } from '../ui/i18n.ts'
-import { WORKBENCH_UPDATES_ENABLED } from '../workbench/release.ts'
+import { WORKBENCH_UPDATES_ENABLED, WORKBENCH_UPDATE_BASE } from '../workbench/release.ts'
 import { radius, type as typeScale, useTheme } from '../ui/tokens.ts'
 import {
   SettingsBack as Back,
@@ -112,7 +112,7 @@ export function AppUpdate({ navigation }: any) {
   })()
 
   const openReleasePage = () => {
-    void Linking.openURL(update.release?.releasePageUrl ?? LATEST_RELEASE_URL)
+    void Linking.openURL(update.release?.releasePageUrl ?? WORKBENCH_UPDATE_BASE)
   }
 
   return (
@@ -125,6 +125,7 @@ export function AppUpdate({ navigation }: any) {
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <Section label={t('Phone app')}>
           <Row label={t('Current version')} value={`v${update.currentVersion}`} />
+          <Row label={t('Update server')} value={mirror || WORKBENCH_UPDATE_BASE} />
           <Row
             label={t('Status')}
             value={statusLabel}

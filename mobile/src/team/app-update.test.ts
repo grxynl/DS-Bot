@@ -211,3 +211,27 @@ test('checkAndroidUpdate rejects insecure HTTP redirects during metadata fetch',
     /insecure address/i,
   )
 })
+
+test('authoritative Workbench server discovers an update and validates app identity without GitHub', async () => {
+  const requests: string[] = []
+  const fetch: typeof globalThis.fetch = async url => {
+    requests.push(String(url))
+    return new Response(JSON.stringify({ version: '0.4.1', packageName: 'app.datacenter.mobile', apkName: 'AI-Workbench-0.4.1-android.apk', apkUrl: 'https://app.grxynl.com/releases/0.4.1/AI-Workbench-0.4.1-android.apk', sha256: VALID_SHA, size: 40000000, releasePageUrl: 'https://app.grxynl.com/' }))
+  }
+  const result = await checkAndroidUpdate({ currentVersion: '0.4.0', customMirror: 'https://app.grxynl.com', mirrorOnly: true, expectedPackageName: 'app.datacenter.mobile', fetch })
+  assert.equal(result.status, 'available')
+  if (result.status !== 'available') throw new Error('expected update')
+  assert.equal(result.release.version, '0.4.1')
+  assert.equal(result.release.downloadUrls.length, 1)
+  assert.deepEqual(requests, ['https://app.grxynl.com/latest-android.json'])
+  const same = await checkAndroidUpdate({ currentVersion: '0.4.1', customMirror: 'https://app.grxynl.com', mirrorOnly: true, expectedPackageName: 'app.datacenter.mobile', fetch })
+  assert.equal(same.status, 'up-to-date')
+})
+
+test('unavailable or wrong-package update manifests fail visibly without fallback or false up-to-date', async () => {
+  for (const data of [{ version: '0.4.1', packageName: 'io.github.fei2411.dsbot', sha256: VALID_SHA, size: 5 }, { version: '0.4.1', packageName: 'app.datacenter.mobile' }, { version: '0.4.1', packageName: 'app.datacenter.mobile', sha256: VALID_SHA, size: 5, apkUrl: 'https://another.test/wrong.apk' }]) {
+    let calls = 0
+    await assert.rejects(checkAndroidUpdate({ currentVersion: '0.4.1', customMirror: 'https://app.grxynl.com', mirrorOnly: true, expectedPackageName: 'app.datacenter.mobile', fetch: async () => { calls++; return new Response(JSON.stringify(data)) } }), /manifest is invalid/)
+    assert.equal(calls, 1)
+  }
+})

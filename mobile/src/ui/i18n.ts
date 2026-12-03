@@ -9,6 +9,8 @@ const ZH = DESKTOP_ZH as Record<string, string>
 const MOBILE_SENSE = new Set(['New', 'Light', 'Back', 'Unknown', 'Verified'])
 
 const MOBILE_ZH: Record<string, string> = {
+  'Update server': '更新服务',
+  'The app update server is unavailable or its manifest is invalid. Please try again later.': '更新服务暂不可用或版本清单无效，请稍后重试。',
   'Install updates from the AI Workbench package. Update checks will appear when its release channel is enabled.': '当前使用 AI Workbench 安装包更新。专属发布通道启用后，这里会提供更新检查。',
   "This is the phone app's code. In Settings → Phone on the computer, use Open in a browser or Copy browser link.": '这是手机 App 的配对码。请在电脑的设置 → 手机中选择“在浏览器中打开”或“复制浏览器链接”。',
   'This is a browser pairing link. In Settings → Phone on the computer, scan the QR code to pair the phone app.': '这是浏览器配对链接。请在电脑的设置 → 手机中扫描二维码以配对手机 App。',

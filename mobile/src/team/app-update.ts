@@ -181,6 +181,9 @@ export interface CheckUpdateOptions {
   releasesApiUrl?: string
   latestReleaseUrl?: string
   allowLoopbackHttp?: boolean
+  /** A configured distribution server is authoritative; failure is never "up to date". */
+  mirrorOnly?: boolean
+  expectedPackageName?: string
 }
 
 function uniqueUrls(urls: (string | null | undefined)[], options: { allowLoopbackHttp?: boolean }): string[] {
@@ -234,6 +237,7 @@ async function tryCustomMirrorManifest(
   allowPrerelease: boolean,
   userAgent: string,
   urlOpts: { allowLoopbackHttp?: boolean },
+  expectedPackageName?: string,
 ): Promise<UpdateCheckResult | null> {
   try {
     const response = await fetchSafe(fetchFn, `${mirrorBase}/latest-android.json`, {
@@ -243,8 +247,7 @@ async function tryCustomMirrorManifest(
     const data = await response.json() as Record<string, unknown>
     const version = typeof data.version === 'string' ? data.version.trim().replace(/^v/u, '') : ''
     if (!version || parseVersion(version) === null) return null
-    if (isPrereleaseVersion(version) && !allowPrerelease) return { status: 'up-to-date', currentVersion }
-    if (!isNewerVersion(version, currentVersion)) return { status: 'up-to-date', currentVersion }
+    if (expectedPackageName !== undefined && data.packageName !== expectedPackageName) return null
     const sha256 = typeof data.sha256 === 'string' && SHA256_RE.test(data.sha256.trim()) ? data.sha256.trim().toLowerCase() : null
     if (sha256 === null) return null
     const apkName = typeof data.apkName === 'string' && /^[A-Za-z0-9._-]+\.apk$/u.test(data.apkName)
@@ -253,8 +256,11 @@ async function tryCustomMirrorManifest(
     const mirrorApk = typeof data.apkUrl === 'string'
       ? data.apkUrl
       : `${mirrorBase}/${encodeURIComponent(apkName)}`
+    if (expectedPackageName !== undefined && (!isSafeUpdateUrl(mirrorApk, urlOpts) || new URL(mirrorApk).origin !== new URL(mirrorBase).origin || !Number.isSafeInteger(data.size) || Number(data.size) <= 0)) return null
+    if (isPrereleaseVersion(version) && !allowPrerelease) return { status: 'up-to-date', currentVersion }
+    if (!isNewerVersion(version, currentVersion)) return { status: 'up-to-date', currentVersion }
     const githubApk = `https://github.com/${REPO}/releases/download/v${encodeURIComponent(version)}/${encodeURIComponent(apkName)}`
-    const downloadUrls = uniqueUrls([mirrorApk, githubApk], urlOpts)
+    const downloadUrls = uniqueUrls(expectedPackageName === undefined ? [mirrorApk, githubApk] : [mirrorApk], urlOpts)
     if (downloadUrls.length === 0) return null
     return {
       status: 'available',
@@ -322,9 +328,10 @@ export async function checkAndroidUpdate(options: CheckUpdateOptions): Promise<U
   const customMirror = normalizeMirrorBase(options.customMirror ?? '', urlOpts) ?? ''
 
   if (customMirror !== '') {
-    const fromMirror = await tryCustomMirrorManifest(fetchFn, customMirror, currentVersion, allowPrerelease, userAgent, urlOpts)
+    const fromMirror = await tryCustomMirrorManifest(fetchFn, customMirror, currentVersion, allowPrerelease, userAgent, urlOpts, options.expectedPackageName)
     if (fromMirror !== null) return fromMirror
   }
+  if (options.mirrorOnly) throw new Error('The app update server is unavailable or its manifest is invalid. Please try again later.')
 
   const headers: Record<string, string> = {
     accept: 'application/vnd.github+json',

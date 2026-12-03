@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AppState, Platform } from 'react-native'
 import { readPrefs, writePrefs } from '../store.ts'
 import { currentAppVersion } from './app-version.ts'
-import { WORKBENCH_UPDATES_ENABLED } from '../workbench/release.ts'
+import { WORKBENCH_UPDATES_ENABLED, WORKBENCH_UPDATE_BASE, WORKBENCH_ANDROID_PACKAGE } from '../workbench/release.ts'
 import {
   AUTO_CHECK_INTERVAL_MS,
   checkAndroidUpdate,
@@ -188,7 +188,7 @@ export async function checkForAppUpdate(options: { manual?: boolean } = {}): Pro
   try {
     const prefs = await readPrefs()
     if (gen !== checkGen) return
-    const customMirror = prefs.updateMirror ?? ''
+    const customMirror = prefs.updateMirror || WORKBENCH_UPDATE_BASE
     const snapshot = parseSnapshot(prefs.updateSnapshot, state.currentVersion, customMirror)
     const now = Date.now()
 
@@ -213,6 +213,8 @@ export async function checkForAppUpdate(options: { manual?: boolean } = {}): Pro
       customMirror,
       etag: options.manual === true ? undefined : lastEtag,
       allowLoopbackHttp,
+      mirrorOnly: true,
+      expectedPackageName: WORKBENCH_ANDROID_PACKAGE,
     })
     if (gen !== checkGen) return
     const checkedAt = Date.now()

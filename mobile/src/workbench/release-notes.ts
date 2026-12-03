@@ -1,4 +1,11 @@
 export const RELEASE_NOTES = [{
+  version: '0.4.1',
+  date: '2026-12-03',
+  notes: {
+    zh: { items: ['新增 app.grxynl.com 下载与更新服务。', '应用自动检查新版本，下载经 SHA-256 校验后交由系统确认安装。', '未配对电脑时也可从“我的 → 应用更新”检查版本。'] },
+    en: { items: ['Download and update distribution through app.grxynl.com.', 'Automatic version checks and SHA-256 verified downloads before Android installation.', 'App updates are accessible before pairing a computer.'] },
+  },
+}, {
   version: '0.4.0',
   date: '2026-12-03',
   notes: {

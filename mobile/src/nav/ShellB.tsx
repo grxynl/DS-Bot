@@ -443,6 +443,8 @@ export function UnpairedShell() {
   const { p } = useTheme()
   const computers = useContext(ComputersCtx)
   const [tab, setTab] = useState<WorkbenchTab>('projects')
+  const [localPage, setLocalPage] = useState<string | null>(null)
+  if (localPage === 'AppUpdate') return <AppUpdate navigation={{ goBack: () => setLocalPage(null) }} />
   return (
     <View style={{ flex: 1, backgroundColor: p.main }}>
       <View style={{ flex: 1 }}>
@@ -450,7 +452,7 @@ export function UnpairedShell() {
           ? <UnpairedChat onConnect={computers.add} onBrowse={() => setTab('projects')} />
           : <WorkbenchScreen tab={tab} unpaired notices={[]} onConnect={computers.add}
               onOpenChat={() => setTab('chat')}
-              onOpenScreen={name => { if (name === 'Computers') computers.add() }} />}
+              onOpenScreen={name => { if (name === 'AppUpdate') setLocalPage(name); else if (name === 'Computers') computers.add() }} />}
       </View>
       <WorkbenchTabs tab={tab} onChange={setTab} />
     </View>

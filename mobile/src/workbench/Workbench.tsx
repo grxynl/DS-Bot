@@ -878,6 +878,7 @@ function MineScreen({ unpaired, onConnect, onOpenScreen }: WorkbenchScreenProps)
           <MineRow label="Bot 配置" value={unpaired ? '需连接电脑' : undefined} onPress={() => open('Settings')} />
         </MineSection>
         <MineSection title="设置">
+          <MineRow label="应用更新" onPress={() => onOpenScreen('AppUpdate')} />
           <MineRow label="通知" value={unpaired ? '需连接电脑' : undefined} onPress={() => open('NotificationsSettings')} />
           <MineRow label="应用设置" value={unpaired ? '需连接电脑' : undefined} onPress={() => open('Settings')} />
           <MineRow label="关于" value={unpaired ? '需连接电脑' : undefined} onPress={() => open('About')} />
