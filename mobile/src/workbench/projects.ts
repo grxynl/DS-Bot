@@ -151,6 +151,17 @@ export function validateBusinessUrl(raw: string): BusinessUrlValidation {
   return { ok: true, url: parsed.href }
 }
 
+/** 仅为两个内置项目提供已确认的网站；用户保存的有效地址优先。 */
+export function projectWebsite(project: Pick<ProjectRecord, 'id' | 'businessUrl'>): string {
+  const configured = project.businessUrl.trim()
+  const url = configured || ({
+    [STOCKPRO_PROJECT_ID]: 'https://stock.grxynl.com/',
+    [DATACENTER_PROJECT_ID]: 'https://122.51.166.38:8443/',
+  } as Record<string, string>)[project.id] || ''
+  const result = validateBusinessUrl(url)
+  return result.ok ? result.url : ''
+}
+
 /** The two records a fresh install starts with. No URL, secret, account or health is invented. */
 export function defaultProjects(now = Date.now()): ProjectRecord[] {
   return [

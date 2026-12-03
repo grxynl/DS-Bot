@@ -1,4 +1,11 @@
 export const RELEASE_NOTES = [{
+  version: '0.4.4',
+  date: '2026-12-03',
+  notes: {
+    zh: { items: ['项目卡片可直接打开 StockPro 和 DataCenter 网站，保留登录、缓存与当前页面。', 'Android 返回先退网页和子页面，回到首页后确认才能退出。', '从设置或任务返回时恢复原标签和项目页面。'] },
+    en: { items: ['Open StockPro and DataCenter from project cards with persistent site storage and cached pages.', 'Android Back returns through pages and asks before leaving the home screen.', 'Return from settings and tasks to the original tab and project.'] },
+  },
+}, {
   version: '0.4.3',
   date: '2026-12-03',
   notes: {

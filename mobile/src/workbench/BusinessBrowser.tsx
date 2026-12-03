@@ -1,30 +1,43 @@
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { WebView } from 'react-native-webview'
 import { ChevronLeftIcon } from '../ui/icons.tsx'
 import { type as typeScale, useTheme } from '../ui/tokens.ts'
 import { businessNavigationAllowed } from './ui-state.ts'
+import { useAppBack } from '../nav/AppBack.tsx'
 
-export function BusinessBrowser({ url, title, onBack }: { url: string; title: string; onBack: () => void }) {
+export function BusinessBrowser({ url, title, active = true, onBack }: { url: string; title: string; active?: boolean; onBack: () => void }) {
   const { p } = useTheme()
   const [blocked, setBlocked] = useState<{ label: string; external: string | null } | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
-  const [reloadKey, setReloadKey] = useState(0)
+  const web = useRef<WebView<object>>(null)
+  const canGoBack = useRef(false)
+  const [loading, setLoading] = useState(true)
+  const source = useMemo(() => ({ uri: url }), [url])
+  const back = () => {
+    if (blocked !== null) setBlocked(null)
+    else if (canGoBack.current && web.current) { setFailed(null); web.current.goBack() }
+    else onBack()
+    return true
+  }
+  useAppBack(30, active, back)
   return (
     <View style={{ flex: 1, backgroundColor: p.main }}>
       <View style={[styles.head, { borderBottomColor: p.line }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={onBack} style={styles.back}>
+        <Pressable accessibilityRole="button" accessibilityLabel="返回上一页" onPress={back} style={styles.back}>
           <ChevronLeftIcon size={20} color={p.ink2} />
         </Pressable>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[typeScale.rowName, { color: p.ink }]} numberOfLines={1}>{title}</Text>
-          <Text style={[typeScale.caption, { color: p.ink3 }]} numberOfLines={1}>{url}</Text>
+          <Text style={[typeScale.caption, { color: p.ink3 }]} numberOfLines={1}>{new URL(url).host}</Text>
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="刷新网站" onPress={() => { setFailed(null); web.current?.reload() }} style={styles.back}><Text style={{ fontSize: 22, color: p.ink2 }}>↻</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="关闭网站" onPress={onBack} style={styles.back}><Text style={{ fontSize: 22, color: p.ink2 }}>×</Text></Pressable>
       </View>
       <View style={{ flex: 1 }}>
-        <WebView
-          key={reloadKey}
-          source={{ uri: url }}
+        <WebView<object>
+          ref={web}
+          source={source}
           style={{ flex: 1, backgroundColor: p.main }}
           originWhitelist={['*']}
           onShouldStartLoadWithRequest={request => {
@@ -32,17 +45,27 @@ export function BusinessBrowser({ url, title, onBack }: { url: string; title: st
             if (request.url !== 'about:blank') setBlocked(safeUrlLabel(request.url))
             return false
           }}
-          onLoadStart={() => setFailed(null)}
-          onError={() => setFailed('页面加载失败，请检查业务地址或网络后重试。')}
-          onHttpError={event => setFailed(`页面返回 HTTP ${event.nativeEvent.statusCode}，请检查业务地址。`)}
+          onNavigationStateChange={state => { canGoBack.current = state.canGoBack }}
+          onLoadProgress={event => { canGoBack.current = event.nativeEvent.canGoBack }}
+          onLoadStart={() => { setFailed(null); setLoading(true) }}
+          onLoadEnd={() => setLoading(false)}
+          onError={() => { setLoading(false); setFailed('页面加载失败，请检查网络后重试。登录状态和站点缓存会保留。') }}
+          onHttpError={event => { if (event.nativeEvent.url === url) setFailed(`页面返回 HTTP ${event.nativeEvent.statusCode}，请稍后重试。`) }}
           setSupportMultipleWindows={false}
           javaScriptEnabled
           domStorageEnabled
+          cacheEnabled
+          cacheMode="LOAD_DEFAULT"
+          incognito={false}
+          sharedCookiesEnabled
+          thirdPartyCookiesEnabled={false}
+          allowsBackForwardNavigationGestures
         />
+        {loading && !failed ? <View pointerEvents="none" style={{ position: 'absolute', top: 8, right: 12 }}><ActivityIndicator color={p.accent} /></View> : null}
         {failed !== null ? (
           <View style={[styles.overlay, { backgroundColor: p.main }]}>
             <Text style={[typeScale.small, { color: p.danger, textAlign: 'center' }]}>{failed}</Text>
-            <TextButton label="重试" onPress={() => { setFailed(null); setReloadKey(value => value + 1) }} />
+            <TextButton label="重试" onPress={() => { setFailed(null); web.current?.reload() }} />
             <TextButton label="返回项目" onPress={onBack} />
           </View>
         ) : null}

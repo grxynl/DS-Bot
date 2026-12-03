@@ -10,7 +10,8 @@ import { retainNotice, type ActivityEntry } from '../workbench/report-policy.ts'
 import { deviceLabel } from '../workbench/device-label.ts'
 import { ScheduleEditor } from '../workbench/ScheduleEditor.tsx'
 import { Conversations } from '../workbench/Conversations.tsx'
-import { canBackOpenDrawer } from './drawer-back.ts'
+import { AppBackProvider, useConfirmExit } from './AppBack.tsx'
+import { handleShellBack } from './app-back.ts'
 import { ChatVisibility } from './chat-visibility.ts'
 import { Drawer, useDrawer } from './Drawer.tsx'
 import { useTeam } from '../team/context.tsx'
@@ -457,18 +458,22 @@ export function UnpairedShell() {
   const computers = useContext(ComputersCtx)
   const [tab, setTab] = useState<WorkbenchTab>('projects')
   const [localPage, setLocalPage] = useState<string | null>(null)
-  if (localPage === 'AppUpdate') return <AppUpdate navigation={{ goBack: () => setLocalPage(null) }} />
+  const confirmExit = useConfirmExit()
   return (
-    <View style={{ flex: 1, backgroundColor: p.main }}>
+    <AppBackProvider onBack={() => handleShellBack({ tab, homeTab: 'projects', canGoBack: localPage !== null, goBack: () => setLocalPage(null), goHome: () => setTab('projects'), confirmExit })}>
+    <View style={{ flex: 1, backgroundColor: p.main, display: localPage === null ? 'flex' : 'none' }}>
       <View style={{ flex: 1 }}>
-        {tab === 'chat'
-          ? <UnpairedChat onConnect={computers.add} onBrowse={() => setTab('projects')} />
-          : <WorkbenchScreen tab={tab} unpaired notices={[]} onConnect={computers.add}
+        {tab === 'chat' ? <UnpairedChat onConnect={computers.add} onBrowse={() => setTab('projects')} /> : null}
+        <View style={{ flex: 1, display: tab === 'chat' ? 'none' : 'flex' }}>
+          <WorkbenchScreen tab={tab} active={tab !== 'chat' && localPage === null} unpaired notices={[]} onConnect={computers.add}
               onOpenChat={() => setTab('chat')}
-              onOpenScreen={name => { if (name === 'AppUpdate') setLocalPage(name); else if (name === 'Computers') computers.add() }} />}
+              onOpenScreen={name => { if (name === 'AppUpdate') setLocalPage(name); else if (name === 'Computers') computers.add() }} />
+        </View>
       </View>
       <WorkbenchTabs tab={tab} onChange={setTab} />
     </View>
+    {localPage === 'AppUpdate' ? <AppUpdate navigation={{ goBack: () => setLocalPage(null) }} /> : null}
+    </AppBackProvider>
   )
 }
 
@@ -477,6 +482,7 @@ export default function ShellB({ openLink, onOpenLinkHandled }: { openLink?: Ope
   const { computer, onFeed, team, hello } = useTeam()
   const computers = useContext(ComputersCtx)
   const [tab, setTab] = useState<WorkbenchTab>('chat')
+  const confirmExit = useConfirmExit()
   const notices = useSyncExternalStore(subscribeActivity, activitySnapshot)
   const [activityError, setActivityError] = useState<string | null>(null)
   const [pendingActivity, setPendingActivity] = useState<ActivityEntry | null>(null)
@@ -542,31 +548,32 @@ export default function ShellB({ openLink, onOpenLinkHandled }: { openLink?: Ope
     if (id) openChatTab({ kind: entry.roomId ? 'room' : 'bot', id })
   }, [pendingActivity, computer?.hostDeviceId, team])
   const openScreen = (name: string, params?: Record<string, unknown>) => {
-    setTab('chat')
     const settingsScreens = new Set(['Computers', 'Providers', 'Connectors', 'Capabilities', 'TeamUsage', 'Location', 'Updates', 'About', 'NotificationsSettings', 'Secrets', 'AppUpdate', 'Folder'])
     if (settingsScreens.has(name)) navigation.navigate('Settings', { screen: name, initial: false })
     else navigation.navigate(name, params)
   }
   if (saved === undefined) return <View style={{ flex: 1, backgroundColor: p.main }} />
   return (
-    <Drawer width={width} content={<DrawerContent />} edgeEnabled={top === 'Chat' && tab === 'chat'} backOpens={() => tab === 'chat' && canBackOpenDrawer(navigation.getState())}>
+    <AppBackProvider onBack={() => handleShellBack({ tab, homeTab: 'chat', canGoBack: navigation.canGoBack(), goBack: () => navigation.goBack(), goHome: () => setTab('chat'), confirmExit })}>
+    <Drawer width={width} content={<DrawerContent />} edgeEnabled={top === 'Chat' && tab === 'chat'}>
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
-          <ChatVisibility.Provider value={tab === 'chat'}>
-            <View style={{ flex: 1, display: tab === 'chat' ? 'flex' : 'none' }}>
+          <ChatVisibility.Provider value={tab === 'chat' && top === 'Chat'}>
+            <View style={{ flex: 1, display: tab === 'chat' || top !== 'Chat' ? 'flex' : 'none' }}>
               <ErrorBoundary><Inner initial={initialTarget} /></ErrorBoundary>
             </View>
           </ChatVisibility.Provider>
-          {tab !== 'chat' ? <View style={StyleSheet.absoluteFill}>
-            <WorkbenchScreen tab={tab} unpaired={computer === null} notices={notices} onConnect={computers.add}
+          <View style={[StyleSheet.absoluteFill, { display: top === 'Chat' && tab !== 'chat' ? 'flex' : 'none' }]}>
+            <WorkbenchScreen tab={tab} active={top === 'Chat' && tab !== 'chat'} unpaired={computer === null} notices={notices} onConnect={computers.add}
               onOpenChat={openChatTab} onOpenScreen={openScreen} onOpenActivity={entry => void openActivity(entry).catch(() => setActivityError('无法切换设备，请在设备管理中重试'))} />
-          </View> : null}
+          </View>
           <NoticeBanner chatVisible={tab === 'chat'} onOpen={openChatTab} />
           {activityError ? <Pressable onPress={() => setActivityError(null)} style={{ padding: 12, backgroundColor: p.card }}><Text accessibilityRole="alert" style={{ color: p.danger }}>{activityError}</Text></Pressable> : null}
         </View>
-        {tab !== 'chat' || top === 'Chat' ? <WorkbenchTabs tab={tab} onChange={setTab} pending={pending} /> : null}
+        {top === 'Chat' ? <WorkbenchTabs tab={tab} onChange={setTab} pending={pending} /> : null}
       </View>
     </Drawer>
+    </AppBackProvider>
   )
 }
 

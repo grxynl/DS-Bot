@@ -22,6 +22,21 @@ Different origins retain their independent login sessions; same-origin multiple
 accounts are not implied by a display name. Never inject DS Bot credentials into
 business pages. Unknown schemes and unsolicited external navigation are blocked.
 
+User-requested 0.4.4 refinement: project cards expose an Open website action. Empty
+URLs for the two built-in projects resolve to the verified StockPro domain and
+existing DataCenter HTTPS console; saved custom URLs keep priority. Native views
+use persistent cookies/DOM storage and normal HTTP cache revalidation. The two
+most recently opened sites remain mounted while switching tabs or closing the
+site view, preserving their page/history until the OS reclaims the app. Cache is
+not a promise of offline business data or permanent authentication.
+
+Android Back closes visible overlays, navigates web history, then returns through
+project edit/detail/related-project history. Native settings/tasks return to the
+tab that opened them. At the top-level conversation home (project home before
+pairing), Back asks for explicit confirmation before returning to the desktop.
+Back never opens the sidebar as a substitute for navigation. React Native Modal
+surfaces retain their own onRequestClose behavior.
+
 ## Daily inspection
 
 One click sends a structured, editable inspection request to the bound bot/group

@@ -1,5 +1,6 @@
 {
   "extends": "expo/tsconfig.base",
+  "exclude": ["node_modules", "dist", "android", "ios", "babel.config.js", "metro.config.js"],
   "compilerOptions": {
     "strict": true,
     "allowJs": true,

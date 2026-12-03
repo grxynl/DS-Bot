@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BackHandler, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
 import { ErrorBoundary } from '../ui/error-boundary.tsx'
@@ -7,21 +7,18 @@ import { MarksShown } from '../ui/avatar/LiveMark.tsx'
 import { SPRING_SHAPE } from '../ui/tokens.ts'
 import { t } from '../ui/i18n.ts'
 import { handleDrawerBack } from './drawer-back.ts'
+import { useAppBack } from './AppBack.tsx'
 
 const DrawerCtx = createContext({ open: () => {}, close: () => {} })
 export const useDrawer = () => useContext(DrawerCtx)
 
-// The desktop sidebar as a left drawer: a right swipe or the header button opens it,
-// a pan on the panel or a tap on the scrim closes it, and on Chat a single
-// hardware back press opens it while a second press lets the system leave.
-export function Drawer({ width, edgeEnabled = true, backOpens = true, content, children }: { width: number; edgeEnabled?: boolean; backOpens?: boolean | (() => boolean); content: ReactNode; children: ReactNode }) {
+// The sidebar closes before the page underneath receives an Android back action.
+export function Drawer({ width, edgeEnabled = true, content, children }: { width: number; edgeEnabled?: boolean; content: ReactNode; children: ReactNode }) {
   const { width: screenWidth } = useWindowDimensions()
   const reduced = useReducedMotion()
   const x = useSharedValue(-width)
   const [shown, setShown] = useState(false)
   const isOpenRef = useRef(false)
-  const backOpensRef = useRef(backOpens)
-  backOpensRef.current = backOpens
 
   useEffect(() => {
     if (!shown) x.value = -width
@@ -45,13 +42,7 @@ export function Drawer({ width, edgeEnabled = true, backOpens = true, content, c
   const open = useCallback(() => snapTo(0), [snapTo])
   const close = useCallback(() => snapTo(-width), [snapTo, width])
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      const canOpen = typeof backOpensRef.current === 'function' ? backOpensRef.current() : backOpensRef.current
-      return handleDrawerBack({ isOpen: isOpenRef.current, backOpens: canOpen, open })
-    })
-    return () => sub.remove()
-  }, [open])
+  useAppBack(40, true, () => handleDrawerBack({ isOpen: isOpenRef.current, close }))
 
   const edgePan = useMemo(() => Gesture.Pan()
     .enabled(!shown && edgeEnabled)

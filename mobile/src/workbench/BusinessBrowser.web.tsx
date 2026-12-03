@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 import { useTheme } from '../ui/tokens.ts'
 
-export function BusinessBrowser({ url, title, onBack }: { url: string; title: string; onBack: () => void }) {
+export function BusinessBrowser({ url, title, onBack }: { url: string; title: string; active?: boolean; onBack: () => void }) {
   const { p } = useTheme()
   useEffect(() => { void Linking.openURL(url).catch(() => {}) }, [url])
   return (

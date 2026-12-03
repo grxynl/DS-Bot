@@ -1,7 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useIsFocused } from '@react-navigation/native'
 import * as LocalStorage from '../storage'
 import { readPrefs } from '../store.ts'
 import { DirectoryPicker } from './DirectoryPicker.tsx'
@@ -18,6 +17,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PinMarkIcon, PlusIcon } from '../ui/
 import { roomTitle } from '../ui/phrases.ts'
 import { radius, shadow, type as typeScale, useTheme } from '../ui/tokens.ts'
 import { BusinessBrowser } from './BusinessBrowser'
+import { useAppBack } from '../nav/AppBack.tsx'
 import {
   buildDailyInspectionPrompt,
   buildDataSubscriptionPrompt,
@@ -39,6 +39,7 @@ import {
   createProjectRecord,
   DATACENTER_PROJECT_ID,
   defaultProjects,
+  projectWebsite,
   PROJECT_CONTEXT_MAX,
   PROJECT_DESCRIPTION_MAX,
   PROJECT_NAME_MAX,
@@ -74,7 +75,8 @@ function scheduleCanPause(state: ScheduleServiceState | null): boolean {
 type WorkbenchCall = (endpoint: string, payload?: unknown) => Promise<unknown>
 
 export interface WorkbenchScreenProps {
-  tab: Exclude<WorkbenchTab, 'chat'>
+  tab: WorkbenchTab
+  active?: boolean
   unpaired: boolean
   notices: ActivityEntry[]
   onConnect: () => void
@@ -88,7 +90,10 @@ export function WorkbenchScreen(props: WorkbenchScreenProps) {
   const insets = useSafeAreaInsets()
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: p.main, paddingTop: insets.top }}>
-      {props.tab === 'projects' ? <ProjectsScreen {...props} /> : props.tab === 'activity' ? <ActivityScreen {...props} /> : <MineScreen {...props} />}
+      <View style={{ flex: 1, display: props.tab === 'projects' ? 'flex' : 'none' }}>
+        <ProjectsScreen {...props} active={props.active !== false && props.tab === 'projects'} />
+      </View>
+      {props.tab === 'activity' ? <ActivityScreen {...props} /> : props.tab === 'mine' ? <MineScreen {...props} /> : null}
     </KeyboardAvoidingView>
   )
 }
@@ -154,16 +159,20 @@ function EmptyState({ title, body, action }: { title: string; body: string; acti
   )
 }
 
-function ProjectsScreen({ unpaired, onConnect, onOpenChat, onOpenScreen }: WorkbenchScreenProps) {
+function ProjectsScreen({ unpaired, onConnect, onOpenChat, onOpenScreen, active = true }: WorkbenchScreenProps) {
   const { p } = useTheme()
   const { team, computer, online, call, hello } = useTeam()
   const [snapshot, setSnapshot] = useState<ProjectsSnapshot>(getProjectsSnapshot)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [projectTrail, setProjectTrail] = useState<string[]>([])
+  const selectedId = projectTrail.at(-1) ?? null
+  const selectProject = (id: string) => setProjectTrail(trail => trail.at(-1) === id ? trail : [...trail, id])
+  const backProject = () => setProjectTrail(trail => trail.slice(0, -1))
   const [editing, setEditing] = useState<ProjectRecord | 'new' | null>(null)
   const [operation, setOperation] = useState<string | null>(null)
   const [uiError, setUiError] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
-  const [browser, setBrowser] = useState<ProjectRecord | null>(null)
+  const [sites, setSites] = useState<{ id: string; url: string; title: string }[]>([])
+  const [activeSite, setActiveSite] = useState<string | null>(null)
   useEffect(() => {
     let live = true
     const sync = () => { if (live) setSnapshot(getProjectsSnapshot()) }
@@ -179,6 +188,19 @@ function ProjectsScreen({ unpaired, onConnect, onOpenChat, onOpenScreen }: Workb
     if (blockWrites) return
     setOperation('save'); setUiError(null)
     try { await action() } catch (failure) { saveError(failure) } finally { setOperation(null) }
+  }
+  useAppBack(20, active && activeSite === null, () => {
+    if (editing !== null) { setEditing(null); return true }
+    if (selectedId !== null) { backProject(); return true }
+    return false
+  })
+  const openWebsite = (project: ProjectRecord) => {
+    const url = projectWebsite(project)
+    if (!url) { setEditing(project); setUiError('请先配置有效的网站地址'); return }
+    if (Platform.OS === 'web') { void Linking.openURL(url).catch(saveError); return }
+    // 保留最近两个网站的当前页面；关闭或切换标签不会清空站点存储。
+    setSites(previous => [...previous.filter(site => site.id !== project.id), { id: project.id, url, title: project.name }].slice(-2))
+    setActiveSite(project.id)
   }
   const recovery = snapshot.recovery
   const recoveryView = recovery === null ? null : (
@@ -212,7 +234,7 @@ function ProjectsScreen({ unpaired, onConnect, onOpenChat, onOpenScreen }: Workb
       </View>
     </Card>
   )
-  if (browser !== null) return <BusinessBrowser url={browser.businessUrl} title={browser.name} onBack={() => setBrowser(null)} />
+  const renderPage = () => {
   if (editing !== null) {
     return <ProjectEditor project={editing === 'new' ? null : editing} projects={projects} team={team} connectedHostId={computer?.hostDeviceId ?? null}
       disabled={blockWrites || operation !== null}
@@ -221,21 +243,16 @@ function ProjectsScreen({ unpaired, onConnect, onOpenChat, onOpenScreen }: Workb
         setOperation('save'); setUiError(null)
         try {
           const next = await upsertProject(record)
-          setSnapshot(next); setEditing(null); setSelectedId(record.id)
+          setSnapshot(next); setEditing(null); selectProject(record.id)
         } catch (failure) { saveError(failure) } finally { setOperation(null) }
       }} />
   }
   if (selected !== null) {
-    return <ProjectDetail project={selected} projects={projects} snapshot={snapshot} recovery={recoveryView} onBack={() => setSelectedId(null)} onOpenChat={onOpenChat} onOpenScreen={onOpenScreen}
-      onEdit={() => setEditing(selected)} onOpenProject={setSelectedId}
-      onOpenBrowser={project => {
-        const valid = validateBusinessUrl(project.businessUrl)
-        if (!valid.ok || valid.url === '') { setUiError('请先配置有效的业务地址'); return }
-        if (Platform.OS === 'web') { void Linking.openURL(valid.url).catch(saveError); return }
-        setBrowser(project)
-      }}
+    return <ProjectDetail key={selected.id} active={active && activeSite === null} project={selected} projects={projects} snapshot={snapshot} recovery={recoveryView} onBack={backProject} onOpenChat={onOpenChat} onOpenScreen={onOpenScreen}
+      onEdit={() => setEditing(selected)} onOpenProject={selectProject}
+      onOpenBrowser={openWebsite}
       onPin={pinned => void persist(() => setProjectPinned(selected.id, pinned).then(setSnapshot))}
-      onDelete={() => void persist(async () => { await removeProject(selected.id); setSelectedId(null) })}
+      onDelete={() => void persist(async () => { await removeProject(selected.id); setSites(sites => sites.filter(site => site.id !== selected.id)); backProject() })}
       connectedHostId={computer?.hostDeviceId ?? null} online={online} unpaired={unpaired}
       onConnect={onConnect} call={call} capabilities={hello?.capabilities ?? []} />
   }
@@ -252,8 +269,8 @@ function ProjectsScreen({ unpaired, onConnect, onOpenChat, onOpenScreen }: Workb
         {projects.map(project => {
           const binding = projectBindingState(project, computer?.hostDeviceId, online, team)
           return (
-            <Pressable key={project.id} accessibilityRole="button" onPress={() => setSelectedId(project.id)}
-              style={({ pressed }) => [styles.projectRow, { backgroundColor: pressed ? p.hover : p.card, borderColor: p.line }]}>
+            <View key={project.id} style={[styles.projectRow, { backgroundColor: p.card, borderColor: p.line, flexDirection: 'column', alignItems: 'stretch', gap: 12 }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`${project.name} 项目设置`} onPress={() => selectProject(project.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
               <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Text style={[typeScale.rowName, { color: p.ink, fontWeight: '600' }]} numberOfLines={1}>{project.name}</Text>
@@ -261,12 +278,19 @@ function ProjectsScreen({ unpaired, onConnect, onOpenChat, onOpenScreen }: Workb
                 </View>
                 <Text style={[typeScale.small, { color: p.ink2 }]} numberOfLines={2}>{project.description || '未填写说明'}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                  <Text style={[typeScale.caption, { color: project.businessUrl ? p.accent : p.ink3 }]}>{project.businessUrl ? '业务地址已配置' : '未配置业务地址'}</Text>
+                  <Text style={[typeScale.caption, { color: projectWebsite(project) ? p.accent : p.ink3 }]}>{projectWebsite(project) ? '已配置网站入口' : '未配置网站地址'}</Text>
                   <Text style={[typeScale.caption, { color: binding === 'connected' ? p.green : p.ink3 }]}>{bindingLabel(binding)}</Text>
                 </View>
               </View>
               <ChevronRightIcon size={16} color={p.ink3} />
-            </Pressable>
+              </Pressable>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`打开 ${project.name} 网站`} onPress={() => openWebsite(project)} style={[styles.button, { backgroundColor: p.accent, flex: 1 }]}>
+                  <Text style={[typeScale.small, { color: p.accentInk, fontWeight: '600' }]}>{projectWebsite(project) ? '打开网站' : '配置网站'}</Text>
+                </Pressable>
+                <TextButton label="项目设置" onPress={() => selectProject(project.id)} />
+              </View>
+            </View>
           )
         })}
         {unpaired ? <Card style={{ marginHorizontal: 14, marginTop: 8 }}><View style={{ padding: 16, gap: 10 }}>
@@ -280,6 +304,13 @@ function ProjectsScreen({ unpaired, onConnect, onOpenChat, onOpenScreen }: Workb
       </ScrollView>
     </View>
   )
+  }
+  return <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, display: activeSite === null ? 'flex' : 'none' }}>{renderPage()}</View>
+    {sites.map(site => <View key={`${site.id}:${site.url}`} style={[StyleSheet.absoluteFill, { display: activeSite === site.id ? 'flex' : 'none' }]}>
+      <BusinessBrowser url={site.url} title={site.title} active={active && activeSite === site.id} onBack={() => setActiveSite(null)} />
+    </View>)}
+  </View>
 }
 
 function bindingLabel(state: ReturnType<typeof projectBindingState>): string {
@@ -302,7 +333,7 @@ function ProjectEditor({ project, projects, team, connectedHostId, disabled, onC
   const { p } = useTheme()
   const [name, setName] = useState(project?.name ?? '')
   const [description, setDescription] = useState(project?.description ?? '')
-  const [businessUrl, setBusinessUrl] = useState(project?.businessUrl ?? '')
+  const [businessUrl, setBusinessUrl] = useState(project ? projectWebsite(project) : '')
   const [workspaceContext, setWorkspaceContext] = useState(project?.workspaceContext ?? '')
   const { computer, online } = useTeam()
   const [workspacePath, setWorkspacePath] = useState(project?.workspacePath ?? '')
@@ -394,7 +425,8 @@ function ProjectEditor({ project, projects, team, connectedHostId, disabled, onC
   )
 }
 
-function ProjectDetail({ project, projects, snapshot, recovery, onBack, onEdit, onOpenProject, onOpenBrowser, onPin, onDelete, connectedHostId, online, unpaired, onConnect, call, capabilities, onOpenChat, onOpenScreen }: {
+function ProjectDetail({ project, projects, snapshot, recovery, onBack, onEdit, onOpenProject, onOpenBrowser, onPin, onDelete, connectedHostId, online, unpaired, onConnect, call, capabilities, onOpenChat, onOpenScreen, active }: {
+  active: boolean
   project: ProjectRecord
   projects: ProjectRecord[]
   snapshot: ProjectsSnapshot
@@ -421,7 +453,7 @@ function ProjectDetail({ project, projects, snapshot, recovery, onBack, onEdit, 
   return (
     <View style={{ flex: 1 }}>
       <View style={[styles.detailHead, { borderBottomColor: p.line }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="返回项目列表" onPress={onBack} style={styles.back}><ChevronLeftIcon size={20} color={p.ink2} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="返回上一层项目" onPress={onBack} style={styles.back}><ChevronLeftIcon size={20} color={p.ink2} /></Pressable>
         <View style={{ flex: 1, minWidth: 0 }}><Text style={[typeScale.headerTitle, { color: p.ink }]} numberOfLines={1}>{project.name}</Text><Text style={[typeScale.caption, { color: p.ink3 }]}>{bindingLabel(bindingState)}</Text></View>
         <Pressable accessibilityRole="button" onPress={onEdit} style={styles.headAction}><Text style={[typeScale.small, { color: p.accent, fontWeight: '600' }]}>编辑</Text></Pressable>
       </View>
@@ -429,14 +461,14 @@ function ProjectDetail({ project, projects, snapshot, recovery, onBack, onEdit, 
         {recovery}
         <Card><View style={{ padding: 16, gap: 12 }}>
           <Text style={[typeScale.small, { color: p.ink2 }]}>{project.description || '未填写项目说明'}</Text>
-          <DetailRow label="业务地址" value={project.businessUrl || '未配置'} />
+          <DetailRow label="业务地址" value={projectWebsite(project) || '未配置'} />
           <DetailRow label="工作区上下文" value={project.workspaceContext || '未知（未配置）'} multiline />
           <DetailRow label="项目目录" value={project.workspacePath ? `${project.workspacePath} · 设备 ${project.workspaceHostId?.slice(0, 8)}` : '未配置'} multiline />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <TextButton label="打开业务页面" disabled={!project.businessUrl} onPress={() => onOpenBrowser(project)} primary={Boolean(project.businessUrl)} />
+            <TextButton label="打开网站" disabled={!projectWebsite(project)} onPress={() => onOpenBrowser(project)} primary={Boolean(projectWebsite(project))} />
             <TextButton label={project.pinned ? '取消置顶' : '置顶'} disabled={!snapshot.loaded} onPress={() => onPin(!project.pinned)} />
           </View>
-          <Text style={[typeScale.caption, { color: p.ink3 }]}>原生浏览器只跟随同一站点内的跳转；其他站点会暂停并要求明确选择“外部打开”。同一站点共享浏览器登录状态，不提供虚假的账户隔离。</Text>
+          <Text style={[typeScale.caption, { color: p.ink3 }]}>应用内保留站点登录状态和缓存，切换标签后可继续浏览。登录过期时需要重新登录。</Text>
         </View></Card>
         <Card><View style={{ padding: 16, gap: 9 }}>
           <Text style={[typeScale.rowName, { color: p.ink, fontWeight: '600' }]}>会话绑定</Text>
@@ -457,7 +489,7 @@ function ProjectDetail({ project, projects, snapshot, recovery, onBack, onEdit, 
           ) : null}
         </View></Card>
         <ProjectAccess project={project} />
-        <InspectionTools project={project} team={team} connectedHostId={connectedHostId} online={online} call={call} onOpenChat={onOpenChat} onOpenScreen={onOpenScreen} />
+        <InspectionTools active={active} project={project} team={team} connectedHostId={connectedHostId} online={online} call={call} onOpenChat={onOpenChat} onOpenScreen={onOpenScreen} />
         <View style={{ alignItems: 'center', marginTop: 8 }}>
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: !snapshot.loaded }} disabled={!snapshot.loaded} onPress={onDelete} style={styles.dangerLink}>
             <Text style={[typeScale.small, { color: p.danger }]}>删除项目</Text>
@@ -485,7 +517,8 @@ function DetailRow({ label, value, multiline = false }: { label: string; value: 
   )
 }
 
-function InspectionTools({ project, team, connectedHostId, online, call, onOpenChat, onOpenScreen }: {
+function InspectionTools({ project, team, connectedHostId, online, call, onOpenChat, onOpenScreen, active }: {
+  active: boolean
   project: ProjectRecord
   team: TeamState | null
   connectedHostId: string | null
@@ -503,7 +536,6 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
   const [promptEdited, setPromptEdited] = useState(false)
   const [marker, setMarker] = useState('【报告】')
   const [draftReady, setDraftReady] = useState(false)
-  const focused = useIsFocused()
   const draftKey = `dsbot.workbench.draft.${project.id}.${connectedHostId ?? 'offline'}`
   const [busy, setBusy] = useState<'send' | 'schedule' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -558,7 +590,11 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
     setScheduleState(state)
     return state
   }
-  useEffect(() => { if (ready && focused) void loadSchedules().catch(() => setScheduleState(null)) }, [ready, focused, call, project.id])
+  useEffect(() => {
+    let live = true
+    if (ready && active) void call('schedules', {}).then(view => { if (live) setScheduleState(interpretSchedulesView(view)) }).catch(() => { if (live) setScheduleState(null) })
+    return () => { live = false }
+  }, [ready, active, call, project.id, connectedHostId, sessionId])
   useEffect(() => {
     let live = true
     reconcileOnce.current = null

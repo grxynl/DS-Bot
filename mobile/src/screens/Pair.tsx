@@ -8,6 +8,7 @@ import { addComputer, type PhoneIdentity, type SavedComputer } from '../store.ts
 import { errorText } from '../team/link.ts'
 import { t } from '../ui/i18n.ts'
 import { radius, type as typeScale, useTheme } from '../ui/tokens.ts'
+import { AppBackProvider } from '../nav/AppBack.tsx'
 
 export function Pair({ identity, offer, onPaired, onCancel }: { identity: PhoneIdentity; offer?: string | null; onPaired: (computer: SavedComputer) => void; onCancel?: () => void }) {
   const { p } = useTheme()
@@ -36,6 +37,7 @@ export function Pair({ identity, offer, onPaired, onCancel }: { identity: PhoneI
   }, [offer, pair])
 
   return (
+    <AppBackProvider onBack={() => { onCancel?.(); return true }}>
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: p.main }}>
       <ScrollView contentContainerStyle={[styles.center, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
         <Text style={[typeScale.largeTitle, { color: p.ink, textAlign: 'center' }]}>{t('Pair with your computer')}</Text>
@@ -60,6 +62,7 @@ export function Pair({ identity, offer, onPaired, onCancel }: { identity: PhoneI
         ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
+    </AppBackProvider>
   )
 }
 
