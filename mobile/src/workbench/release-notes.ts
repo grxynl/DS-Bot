@@ -1,4 +1,11 @@
 export const RELEASE_NOTES = [{
+  version: '0.4.3',
+  date: '2026-12-03',
+  notes: {
+    zh: { items: ['设备备注与固定标识，跨设备查看报告并切换会话。', '动态只收录指定开头的报告和重要事项，通知规则可配置。', '逐层选择项目目录、保存提示词草稿、原位编辑定时任务。', '新增会话归档与恢复入口。'] },
+    en: { items: ['Device aliases and identities with reports across paired computers.', 'Configurable report markers for activity and notifications.', 'Folder browsing, saved prompt drafts, schedule editing and conversation archives.'] },
+  },
+}, {
   version: '0.4.2',
   date: '2026-12-03',
   notes: {

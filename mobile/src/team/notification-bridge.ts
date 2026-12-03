@@ -19,6 +19,7 @@ import {
   updateBackgroundStatusText,
 } from './notifications-native'
 import { recordNoticeSeen } from './notice-cursor-store.ts'
+import { recordActivity } from '../workbench/activity-store.ts'
 
 const onlineHosts = new Set<string>()
 const hostPushStates = new Map<string, 'unknown' | 'synced' | 'failed'>()
@@ -85,6 +86,7 @@ export async function deliverSystemNotice(
     dedupe?: boolean
   },
 ): Promise<boolean> {
+  await recordActivity(notice, options).catch(() => {})
   if (Platform.OS !== 'android' || !isAndroidNotificationsAvailable()) return false
   return enqueueHostDelivery(options.hostId, async () => {
     const prefs = readNotifyPrefsFromRecord(await readPrefs())

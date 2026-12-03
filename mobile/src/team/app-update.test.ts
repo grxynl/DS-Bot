@@ -235,3 +235,9 @@ test('unavailable or wrong-package update manifests fail visibly without fallbac
     assert.equal(calls, 1)
   }
 })
+
+test('accepts a pasted manifest URL as the update base and reports HTTP failures with the exact endpoint', async () => {
+  assert.equal(normalizeMirrorBase('https://api.grxynl.com/aiapp/latest-android.json'), 'https://api.grxynl.com/aiapp')
+  await assert.rejects(checkAndroidUpdate({ currentVersion: '0.4.2', customMirror: 'https://api.grxynl.com/aiapp', mirrorOnly: true,
+    fetch: async () => new Response('unavailable', { status: 503 }) }), /HTTP 503.*https:\/\/api.grxynl.com\/aiapp\/latest-android.json/)
+})

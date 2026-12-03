@@ -101,7 +101,7 @@ export function isSafeUpdateUrl(raw: unknown, options: { allowLoopbackHttp?: boo
 
 /** Validates and normalizes an optional mirror base URL (empty string clears it). */
 export function normalizeMirrorBase(input: string, options: { allowLoopbackHttp?: boolean } = {}): string | null {
-  const trimmed = input.trim().replace(/\/+$/u, '')
+  const trimmed = input.trim().replace(/\/+$/u, '').replace(/\/latest-android\.json$/u, '')
   if (trimmed === '') return ''
   if (!isSafeUpdateUrl(trimmed, options)) return null
   return trimmed
@@ -238,12 +238,16 @@ async function tryCustomMirrorManifest(
   userAgent: string,
   urlOpts: { allowLoopbackHttp?: boolean },
   expectedPackageName?: string,
+  strict = false,
 ): Promise<UpdateCheckResult | null> {
   try {
     const response = await fetchSafe(fetchFn, `${mirrorBase}/latest-android.json`, {
       headers: { 'user-agent': userAgent, accept: 'application/json' },
     }, urlOpts)
-    if (!response.ok) return null
+    if (!response.ok) {
+      if (strict) throw new Error(`HTTP ${response.status} · ${mirrorBase}/latest-android.json`)
+      return null
+    }
     const data = await response.json() as Record<string, unknown>
     const version = typeof data.version === 'string' ? data.version.trim().replace(/^v/u, '') : ''
     if (!version || parseVersion(version) === null) return null
@@ -277,7 +281,8 @@ async function tryCustomMirrorManifest(
         ...(typeof data.publishedAt === 'string' ? { publishedAt: data.publishedAt } : {}),
       },
     }
-  } catch {
+  } catch (failure) {
+    if (strict) throw new Error(`更新检查失败：${(failure as Error)?.message || '网络连接失败'} · ${mirrorBase}/latest-android.json`)
     return null
   }
 }
@@ -328,10 +333,10 @@ export async function checkAndroidUpdate(options: CheckUpdateOptions): Promise<U
   const customMirror = normalizeMirrorBase(options.customMirror ?? '', urlOpts) ?? ''
 
   if (customMirror !== '') {
-    const fromMirror = await tryCustomMirrorManifest(fetchFn, customMirror, currentVersion, allowPrerelease, userAgent, urlOpts, options.expectedPackageName)
+    const fromMirror = await tryCustomMirrorManifest(fetchFn, customMirror, currentVersion, allowPrerelease, userAgent, urlOpts, options.expectedPackageName, options.mirrorOnly)
     if (fromMirror !== null) return fromMirror
   }
-  if (options.mirrorOnly) throw new Error('The app update server is unavailable or its manifest is invalid. Please try again later.')
+  if (options.mirrorOnly) throw new Error(`更新清单校验失败（manifest is invalid）：请检查应用包名、版本、文件大小和 SHA-256 · ${customMirror}/latest-android.json`)
 
   const headers: Record<string, string> = {
     accept: 'application/vnd.github+json',

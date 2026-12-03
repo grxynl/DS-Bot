@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { confirmDanger, Sheet, SheetHeader, useInSheet } from '../nav/sheet.tsx'
 import { openChat } from '../nav/open-chat.ts'
 import * as Crypto from 'expo-crypto'
-import { listComputers, removeComputer, type StoredComputer } from '../store.ts'
+import { listComputers, removeComputer, renameComputer, type StoredComputer } from '../store.ts'
+import { deviceLabel } from '../workbench/device-label.ts'
 import { ComputersCtx } from '../nav/computers.ts'
 import * as ImagePicker from 'expo-image-picker'
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator'
@@ -213,7 +214,7 @@ function useOpenWhenListed(navigation: any) {
 
 export function BotDetails({ route, navigation }: any) {
   const { p, dark } = useTheme()
-  const { team } = useTeam()
+  const { team, computer } = useTeam()
   const { run, error } = useWrite(navigation)
   const shown = useContext(MarksShown)
   const avatarBottom = useRef(0)
@@ -257,6 +258,7 @@ export function BotDetails({ route, navigation }: any) {
         </View>
         {error ? <Text style={[typeScale.small, { color: p.danger, marginTop: 10 }]}>{error}</Text> : null}
         <DetailTitle text={t('Model')} />
+        <Row label="修改 Bot 名称与角色" onPress={() => navigation.navigate('BotEdit', { botId: bot.id })} />
         <ModelMenu bot={bot} onManage={() => navigation.navigate('Settings', { screen: 'Providers', initial: false })} />
         {permissions?.options && permissions.options.length > 0 ? (
           <>
@@ -277,6 +279,8 @@ export function BotDetails({ route, navigation }: any) {
             </Pressable>}
         {team?.memory === false ? null : <MemorySummary bot={bot} onOpen={() => navigation.navigate('Memory', { id: bot.id, name: bot.name, group: false })} />}
         <UsageSummary bot={bot} onOpen={() => navigation.navigate('Usage', { botId: bot.id, name: bot.name, sessionId: bot.sessionId })} />
+        <Text style={[typeScale.small, { color: p.ink3, padding: 16 }]}>所属设备：{deviceLabel(computer)}</Text>
+        <Row label="会话与归档" onPress={() => navigation.navigate('Conversations')} />
         <ScheduleSummary bot={bot} onOpen={() => navigation.navigate('Schedules', { botId: bot.id, name: bot.name, sessionId: bot.sessionId })} />
       </ScrollView>
     </Screen>
@@ -916,12 +920,13 @@ export function Schedules({ route, navigation }: any) {
   const load = () => void call('schedules').then((v) => {
     const view = v as { tasks?: typeof tasks, canPause?: boolean }
     setCanPause(view?.canPause === true)
-    setTasks((view?.tasks ?? []).filter(t2 => t2.botId === undefined || t2.botId === botId))
+    setTasks((view?.tasks ?? []).filter(t2 => !botId || t2.botId === botId))
   }).catch(() => {})
   // As on the desktop: a one-time task whose time has passed is neither paused nor resumed.
   const pausable = (task: typeof tasks[number]) => canPause && (task.status === 'active' || task.status === 'paused')
     && !((task.kind === 'at' || task.kind === 'after') && Date.parse(String(task.scheduledAt)) <= Date.now())
-  useEffect(() => { load() }, [botId])
+  const focused = useIsFocused()
+  useEffect(() => { if (focused) load() }, [botId, focused, call])
   const when = () => {
     if (kind === 'at') { const at = new Date(`${atDate}T${atTime}`); return Number.isNaN(at.getTime()) ? null : { kind, at: at.toISOString() } }
     if (kind === 'every') { const minutes = Math.round(Number(count) * (UNITS.find(([id]) => id === unit)?.[1] ?? 60)); return minutes > 0 ? { kind, minutes } : null }
@@ -950,6 +955,7 @@ export function Schedules({ route, navigation }: any) {
                   <Text style={{ color: p.ink3, fontSize: 15 }}>{task.status === 'active' ? '‖' : '▶\uFE0E'}</Text>
                 </Pressable>
               ) : null}
+              <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ScheduleEditor', { id: task.id })} style={{ minHeight: 44, padding: 12, justifyContent: 'center' }}><Text style={{ color: p.accent }}>编辑</Text></Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Delete task')} onPress={() => void run('schedule-delete', { sessionId: task.sessionId ?? sessionId, id: task.id }, load)} hitSlop={8}>
                 <Text style={{ color: p.ink3, fontSize: 17 }}>×</Text>
               </Pressable>
@@ -957,7 +963,7 @@ export function Schedules({ route, navigation }: any) {
           ))}
           {tasks.length === 0 ? <Row label={t('Nothing saved yet')} disabled /> : null}
         </Section>
-        <Section label={t('New task')}>
+        {botId ? <Section label={t('New task')}>
           <View style={styles.row}><TextInput style={[typeScale.settingsRow, { color: p.ink, flex: 1 }]} value={title} onChangeText={setTitle} placeholder={t('Morning briefing')} placeholderTextColor={p.ink3} /></View>
           <View style={styles.row}><TextInput style={[typeScale.settingsRow, { color: p.ink, flex: 1, minHeight: 70, textAlignVertical: 'top' }]} value={prompt} onChangeText={setPrompt} placeholder={t('Sum up what changed since yesterday and what needs me today.')} placeholderTextColor={p.ink3} multiline /></View>
           <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
@@ -993,13 +999,13 @@ export function Schedules({ route, navigation }: any) {
               <Segmented value={unit} onPick={setUnit} options={UNITS.map(([id, , label]) => ({ id, label: t(label) }))} />
             </View>
           ) : null}
-        </Section>
-        <View style={{ paddingHorizontal: 18, marginTop: 14 }}>
+        </Section> : <Text style={{ color: p.ink3, padding: 16 }}>在项目或 Bot 详情中选择执行者后创建任务。</Text>}
+        {botId ? <View style={{ paddingHorizontal: 18, marginTop: 14 }}>
           {error !== null ? <Text style={[typeScale.caption, { color: p.danger, marginTop: 6 }]}>{error}</Text> : null}
           <Pressable accessibilityRole="button" disabled={!title.trim() || !prompt.trim() || adding} onPress={create} style={({ pressed }) => [styles.cta, { backgroundColor: p.accent, opacity: !title.trim() || !prompt.trim() ? 0.5 : pressed ? 0.85 : 1 }]}>
             <Text style={[typeScale.settingsRow, { color: p.accentInk, fontWeight: '600' }]}>{t('Create task')}</Text>
           </Pressable>
-        </View>
+        </View> : null}
       </ScrollView>
     </Screen>
   )
@@ -1148,9 +1154,12 @@ export function Computers({ navigation }: any) {
   const { online, computer } = useTeam()
   const [list, setList] = useState<StoredComputer[]>([])
   const [prints, setPrints] = useState<Record<string, string>>({})
+  const [aliases, setAliases] = useState<Record<string, string>>({})
+  const [saveError, setSaveError] = useState<string | null>(null)
   useEffect(() => {
     void listComputers().then(({ computers }) => {
       setList(computers)
+      setAliases(Object.fromEntries(computers.map(item => [item.hostDeviceId, item.alias || item.name])))
       computers.forEach(item => void fingerprint(item.hostKey).then(text => setPrints(prev => ({ ...prev, [item.hostDeviceId]: text }))).catch(() => {}))
     })
   }, [])
@@ -1160,14 +1169,18 @@ export function Computers({ navigation }: any) {
     <Screen title="">
       <BackRow title={t('Computers')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        {saveError ? <Text accessibilityRole="alert" style={{ padding: 16, color: p.danger }}>{saveError}</Text> : null}
         <Section label={t('Computers')}>
           {list.map(item => {
             const active = item.hostDeviceId === computer?.hostDeviceId
             return (
               <View key={item.hostDeviceId} style={styles.row}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[typeScale.settingsRow, { color: p.ink }]}>{item.name || item.server}</Text>
+                  <Text style={[typeScale.settingsRow, { color: p.ink }]}>{deviceLabel(item)}</Text>
+                  <Text selectable style={[typeScale.caption, { color: p.ink3 }]}>设备 ID：{item.hostDeviceId}</Text>
                   <Text style={[typeScale.small, { color: p.ink3, marginTop: 2 }]}>{active ? (online ? t('Connected') : t('Connecting…')) : t('Not connected')} · {prints[item.hostDeviceId] ?? '…'}</Text>
+                  <TextInput accessibilityLabel={`设备备注 ${item.name}`} value={aliases[item.hostDeviceId] ?? ''} onChangeText={text => setAliases(prev => ({ ...prev, [item.hostDeviceId]: text }))} maxLength={60} style={{ minHeight: 44, padding: 8, color: p.ink, backgroundColor: p.hover, marginTop: 8 }} />
+                  <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => void renameComputer(item.hostDeviceId, aliases[item.hostDeviceId] ?? '').then(async () => { setList((await listComputers()).computers); actions.reload(); setSaveError(null) }).catch(() => setSaveError('设备备注保存失败，请重试'))}><Text style={{ color: p.accent }}>保存设备备注</Text></Pressable>
                 </View>
                 {active ? null : (
                   <Pressable accessibilityRole="button" onPress={() => actions.switchTo(item.hostDeviceId)} hitSlop={8}>

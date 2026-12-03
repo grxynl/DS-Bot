@@ -1,6 +1,13 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useIsFocused } from '@react-navigation/native'
+import * as LocalStorage from '../storage'
+import { readPrefs } from '../store.ts'
+import { DirectoryPicker } from './DirectoryPicker.tsx'
+import { ProjectAccess } from './ProjectAccess.tsx'
+import { deviceLabel } from './device-label.ts'
+import { reportPrefix, type ActivityEntry } from './report-policy.ts'
 import type { BotTask, TeamState } from '../connection.ts'
 import { ComputersCtx } from '../nav/computers.ts'
 import { chatTargetOf, pendingItemsOf, type PendingItem } from '../nav/pending.ts'
@@ -69,9 +76,10 @@ type WorkbenchCall = (endpoint: string, payload?: unknown) => Promise<unknown>
 export interface WorkbenchScreenProps {
   tab: Exclude<WorkbenchTab, 'chat'>
   unpaired: boolean
-  notices: NoticeEntry[]
+  notices: ActivityEntry[]
   onConnect: () => void
   onOpenChat: (target: ChatTarget) => void
+  onOpenActivity?: (entry: ActivityEntry) => void
   onOpenScreen: (name: string, params?: Record<string, unknown>) => void
 }
 
@@ -233,7 +241,7 @@ function ProjectsScreen({ unpaired, onConnect, onOpenChat, onOpenScreen }: Workb
   }
   return (
     <View style={{ flex: 1 }}>
-      <WorkbenchHeader title="项目" caption={`${projects.length} 个项目 · 当前设备${computer ? `：${computer.name}` : '未配对'}`}
+      <WorkbenchHeader title="项目" caption={`${projects.length} 个项目 · ${deviceLabel(computer)}`}
         action={<IconButton label="添加项目" onPress={() => !blockWrites && setEditing('new')}><PlusIcon size={18} color={p.ink2} /></IconButton>} />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {recoveryView}
@@ -296,6 +304,11 @@ function ProjectEditor({ project, projects, team, connectedHostId, disabled, onC
   const [description, setDescription] = useState(project?.description ?? '')
   const [businessUrl, setBusinessUrl] = useState(project?.businessUrl ?? '')
   const [workspaceContext, setWorkspaceContext] = useState(project?.workspaceContext ?? '')
+  const { computer, online } = useTeam()
+  const [workspacePath, setWorkspacePath] = useState(project?.workspacePath ?? '')
+  const [workspaceHostId, setWorkspaceHostId] = useState(project?.workspaceHostId ?? '')
+  const [pickingDirectory, setPickingDirectory] = useState(false)
+  const [bindingChanged, setBindingChanged] = useState(false)
   const [bindingKind, setBindingKind] = useState<'none' | 'bot' | 'room'>(project?.binding?.kind ?? 'none')
   const [targetId, setTargetId] = useState(project?.binding?.targetId ?? '')
   const [relatedDataCenter, setRelatedDataCenter] = useState(project?.relatedProjectIds.includes(DATACENTER_PROJECT_ID) ?? false)
@@ -317,11 +330,12 @@ function ProjectEditor({ project, projects, team, connectedHostId, disabled, onC
       ? [DATACENTER_PROJECT_ID] : []
     let binding = project?.binding ?? null
     if (bindingKind === 'none') binding = null
-    else if (connectedHostId && targetId) binding = { hostId: connectedHostId, kind: bindingKind, targetId }
+    else if (bindingChanged && connectedHostId && targetId) binding = { hostId: connectedHostId, kind: bindingKind, targetId }
+    if (workspacePath && binding && workspaceHostId !== binding.hostId) { setError('项目目录与会话属于不同设备，请切换设备或重新选择目录'); return }
     const now = Date.now()
     const record = project === null
-      ? createProjectRecord({ id: projectIdFromName(name, projects.map(entry => entry.id)), name, description, businessUrl: urlCheck.url, workspaceContext, relatedProjectIds, binding, pinned: false }, now)
-      : { ...project, name: name.trim(), description: description.trim(), businessUrl: urlCheck.url, workspaceContext: workspaceContext.trim(), relatedProjectIds, binding, updatedAt: now }
+      ? createProjectRecord({ id: projectIdFromName(name, projects.map(entry => entry.id)), name, description, businessUrl: urlCheck.url, workspaceContext, workspacePath, workspaceHostId, relatedProjectIds, binding, pinned: false }, now)
+      : { ...project, name: name.trim(), description: description.trim(), businessUrl: urlCheck.url, workspaceContext: workspaceContext.trim(), workspacePath, workspaceHostId, relatedProjectIds, binding, updatedAt: now }
     setSaving(true)
     try { await onSave(record) } finally { setSaving(false) }
   }
@@ -341,24 +355,27 @@ function ProjectEditor({ project, projects, team, connectedHostId, disabled, onC
         <Field label="业务地址" value={businessUrl} onChangeText={setBusinessUrl} placeholder="https://… 或局域网地址" autoCapitalize="none" autoCorrect={false}
           hint="仅接受 HTTPS；HTTP 只允许 localhost、私有网段或 .local 地址。不会自动探测可用性。" />
         {!urlCheck.ok && businessUrl.trim() !== '' ? <Text style={[typeScale.caption, { color: p.danger }]}>{urlReason(urlCheck.reason)}</Text> : null}
-        <Field label="工作区上下文" value={workspaceContext} onChangeText={setWorkspaceContext} placeholder="目录、输入来源、只读约束等；未知内容请留空" maxLength={PROJECT_CONTEXT_MAX} multiline />
+        <Text style={[typeScale.small, { color: p.ink2 }]}>项目目录 · {workspaceHostId && workspaceHostId !== connectedHostId ? workspaceHostId.slice(0, 8) : deviceLabel(computer)}</Text>
+        <Text selectable style={[typeScale.small, { color: p.ink }]}>{workspacePath || '尚未选择目录'}</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}><TextButton label="逐层选择目录" disabled={!online} onPress={() => setPickingDirectory(true)} /><TextButton label="清除目录" onPress={() => { setWorkspacePath(''); setWorkspaceHostId('') }} /></View>
+        <Field label="工作区上下文" value={workspaceContext} onChangeText={setWorkspaceContext} placeholder="输入来源、只读约束等；未知内容请留空" maxLength={PROJECT_CONTEXT_MAX} multiline />
         <Card><View style={{ padding: 14, gap: 10 }}>
           <Text style={[typeScale.rowName, { color: p.ink, fontWeight: '600' }]}>项目会话绑定</Text>
           <Text style={[typeScale.caption, { color: p.ink3 }]}>绑定只指向当前电脑上的 Bot 或群聊。当前主机：{connectedHostId ? (team ? team.bots.length + ' 个 Bot 可用' : '等待团队数据') : '未连接'}。</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {([['none', '不绑定'], ['bot', 'Bot'], ['room', '群聊']] as const).map(([kind, label]) => (
               <Pressable key={kind} accessibilityRole="button" accessibilityState={{ selected: bindingKind === kind }}
-                onPress={() => { setBindingKind(kind); setTargetId('') }}
+                onPress={() => { setBindingKind(kind); setTargetId(''); setBindingChanged(true) }}
                 style={[styles.choice, { backgroundColor: bindingKind === kind ? p.accent : p.hover, borderColor: p.line }]}>
                 <Text style={[typeScale.small, { color: bindingKind === kind ? p.accentInk : p.ink, fontWeight: '600' }]}>{label}</Text>
               </Pressable>
             ))}
           </View>
           {bindingKind !== 'none' ? targets.length > 0 ? targets.map(target => (
-            <Pressable key={target.id} accessibilityRole="button" accessibilityState={{ selected: targetId === target.id }} onPress={() => setTargetId(target.id)}
+            <Pressable key={target.id} accessibilityRole="button" accessibilityState={{ selected: targetId === target.id && (!project?.binding || bindingChanged || project.binding.hostId === connectedHostId) }} onPress={() => { setTargetId(target.id); setBindingChanged(true) }}
               style={[styles.targetRow, { backgroundColor: targetId === target.id ? p.active : 'transparent', borderColor: p.line }]}>
               <Text style={[typeScale.settingsRow, { color: p.ink, flex: 1 }]} numberOfLines={1}>{target.name}</Text>
-              <Text style={[typeScale.caption, { color: p.ink3 }]}>{target.id}</Text>
+              <Text style={[typeScale.caption, { color: p.ink3 }]}>{deviceLabel(computer)}</Text>
             </Pressable>
           )) : <Text style={[typeScale.small, { color: p.ink3 }]}>连接主机并加载团队后才能选择目标。</Text> : null}
           {project?.binding && project.binding.hostId !== connectedHostId ? <Text style={[typeScale.caption, { color: p.danger }]}>原绑定属于主机 {project.binding.hostId}；改绑后才会保存到当前主机。</Text> : null}
@@ -372,6 +389,7 @@ function ProjectEditor({ project, projects, team, connectedHostId, disabled, onC
           </Pressable>
         ) : null}
       </ScrollView>
+      {pickingDirectory ? <DirectoryPicker initial={workspaceHostId === connectedHostId ? workspacePath : ''} onClose={() => setPickingDirectory(false)} onPick={(path, hostId) => { setWorkspacePath(path); setWorkspaceHostId(hostId); setPickingDirectory(false) }} /> : null}
     </View>
   )
 }
@@ -413,6 +431,7 @@ function ProjectDetail({ project, projects, snapshot, recovery, onBack, onEdit, 
           <Text style={[typeScale.small, { color: p.ink2 }]}>{project.description || '未填写项目说明'}</Text>
           <DetailRow label="业务地址" value={project.businessUrl || '未配置'} />
           <DetailRow label="工作区上下文" value={project.workspaceContext || '未知（未配置）'} multiline />
+          <DetailRow label="项目目录" value={project.workspacePath ? `${project.workspacePath} · 设备 ${project.workspaceHostId?.slice(0, 8)}` : '未配置'} multiline />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <TextButton label="打开业务页面" disabled={!project.businessUrl} onPress={() => onOpenBrowser(project)} primary={Boolean(project.businessUrl)} />
             <TextButton label={project.pinned ? '取消置顶' : '置顶'} disabled={!snapshot.loaded} onPress={() => onPin(!project.pinned)} />
@@ -437,6 +456,7 @@ function ProjectDetail({ project, projects, snapshot, recovery, onBack, onEdit, 
             <TextButton label="打开 DataCenter" onPress={() => onOpenProject(DATACENTER_PROJECT_ID)} />
           ) : null}
         </View></Card>
+        <ProjectAccess project={project} />
         <InspectionTools project={project} team={team} connectedHostId={connectedHostId} online={online} call={call} onOpenChat={onOpenChat} onOpenScreen={onOpenScreen} />
         <View style={{ alignItems: 'center', marginTop: 8 }}>
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: !snapshot.loaded }} disabled={!snapshot.loaded} onPress={onDelete} style={styles.dangerLink}>
@@ -481,6 +501,10 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
   const [request, setRequest] = useState('')
   const [prompt, setPrompt] = useState(() => buildDailyInspectionPrompt({ project }))
   const [promptEdited, setPromptEdited] = useState(false)
+  const [marker, setMarker] = useState('【报告】')
+  const [draftReady, setDraftReady] = useState(false)
+  const focused = useIsFocused()
+  const draftKey = `dsbot.workbench.draft.${project.id}.${connectedHostId ?? 'offline'}`
   const [busy, setBusy] = useState<'send' | 'schedule' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -508,12 +532,33 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
     setPendingReadBlocked(false)
   }, [project.id])
 
+  useEffect(() => {
+    let live = true
+    setDraftReady(false)
+    void Promise.all([LocalStorage.getItemAsync(draftKey), readPrefs()]).then(([raw, prefs]) => {
+      if (!live) return
+      const prefix = reportPrefix(prefs.reportPrefix)
+      setMarker(prefix)
+      const saved = raw ? JSON.parse(raw) : null
+      if (saved && typeof saved.prompt === 'string' && typeof saved.time === 'string' && typeof saved.timeZone === 'string') {
+        setMode(saved.mode === 'subscription' ? 'subscription' : 'inspection'); setPrompt(saved.prompt); setRequest(saved.request ?? ''); setTime(saved.time); setTimeZone(saved.timeZone); setPromptEdited(true)
+      } else setPrompt(buildDailyInspectionPrompt({ project, reportPrefix: prefix }))
+      setDraftReady(true)
+    }).catch(() => { if (live) setError('草稿读取失败，未覆盖已存内容，请返回后重试') })
+    return () => { live = false }
+  }, [draftKey])
+
+  const saveDraft = async () => {
+    try { await LocalStorage.setItemAsync(draftKey, JSON.stringify({ mode, time, timeZone, request, prompt })); setNotice('草稿已保存到当前应用；已有定时任务请点“编辑”后保存。') }
+    catch (e) { setError(String((e as Error).message ?? e)) }
+  }
+
   const loadSchedules = async (): Promise<ScheduleServiceState> => {
     const state = interpretSchedulesView(await call('schedules', {}))
     setScheduleState(state)
     return state
   }
-  useEffect(() => { if (ready) void loadSchedules().catch(() => setScheduleState(null)) }, [ready, call, project.id])
+  useEffect(() => { if (ready && focused) void loadSchedules().catch(() => setScheduleState(null)) }, [ready, focused, call, project.id])
   useEffect(() => {
     let live = true
     reconcileOnce.current = null
@@ -540,9 +585,9 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
     setPromptEdited(false)
     setError(null)
     setNotice(null)
-    if (next === 'inspection') setPrompt(buildDailyInspectionPrompt({ project }))
+    if (next === 'inspection') setPrompt(buildDailyInspectionPrompt({ project, reportPrefix: marker }))
     else if (request.trim() !== '' && isValidScheduleTime(time) && isValidScheduleTimeZone(timeZone)) {
-      setPrompt(buildDataSubscriptionPrompt({ project, request, cadence: { time, timeZone } }))
+      setPrompt(buildDataSubscriptionPrompt({ project, request, cadence: { time, timeZone }, reportPrefix: marker }))
     } else setPrompt('')
   }
 
@@ -551,6 +596,7 @@ function InspectionTools({ project, team, connectedHostId, online, call, onOpenC
 
   const preflight = (kind: 'send' | 'schedule'): string | null => {
     if (!ready) return bindingReason(bindingState)
+    if (project.workspacePath && project.workspaceHostId !== connectedHostId) return '项目目录属于另一设备，请重新选择目录'
     if (!sessionId) return '目标会话不存在，无法发送或创建任务'
     if (kind === 'schedule' && !isValidScheduleTime(time)) return '时间格式应为 09:00 或 09:00:00'
     if (kind === 'schedule' && !isValidScheduleTimeZone(timeZone)) return '时区无效'
@@ -706,13 +752,14 @@ const manageTask = async (task: ScheduleTaskSummary, endpoint: 'schedule-pause' 
         <View style={{ flex: 1 }}><Field label="时区" value={timeZone} onChangeText={setTimeZone} placeholder={DEFAULT_SCHEDULE_TIME_ZONE} autoCapitalize="none" /></View>
       </View>
       <View style={{ alignItems: 'flex-start' }}>
-        <TextButton label="按当前设置重新生成" onPress={() => resetPrompt(mode)} />
+        <TextButton label="重新生成提示词（替换编辑内容）" onPress={() => resetPrompt(mode)} />
       </View>
       <Field label="可编辑请求内容" value={prompt} onChangeText={text => { setPrompt(text); setPromptEdited(true) }} multiline hint={promptEdited ? '内容已手动修改' : '可直接使用生成内容，也可以按需修改'} />
       {!ready ? <Text style={[typeScale.small, { color: p.ink2 }]}>{bindingReason(bindingState)}。项目与请求可离线编辑，不会自动重发。</Text> : null}
       {error ? <Text accessibilityRole="alert" style={[typeScale.small, { color: p.danger }]}>{error}</Text> : null}
       {notice ? <Text style={[typeScale.small, { color: p.green }]}>{notice}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <TextButton label="保存草稿" disabled={!draftReady || busy !== null} onPress={() => void saveDraft()} />
         <TextButton label={busy === 'send' ? '提交中…' : '发送一次'} disabled={busy !== null || !ready} onPress={() => void send()} primary />
         <TextButton label={busy === 'schedule' ? '检查中…' : '创建每日任务'} disabled={busy !== null || !ready || pending !== null || pendingReadBlocked} onPress={() => void createSchedule()} />
         {pending !== null ? <TextButton label="重新检查" disabled={busy !== null} onPress={() => void recheckOutcome()} /> : null}
@@ -728,6 +775,7 @@ const manageTask = async (task: ScheduleTaskSummary, endpoint: 'schedule-pause' 
               <Text style={[typeScale.small, { color: p.ink }]} numberOfLines={2}>{task.title ?? '未命名任务'} · {scheduleStatusLabel(task)}</Text>
               <Text style={[typeScale.caption, { color: p.ink3 }]}>{task.timing ? `每日 ${task.timing.time} ${task.timing.timeZone}` : '时间未知'}</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TextButton label="编辑" disabled={busy !== null} onPress={() => onOpenScreen('ScheduleEditor', { id: task.scheduleId })} />
                 {scheduleCanPause(scheduleState) && isTaskPausable(task) ? <TextButton label={isTaskActive(task) ? '暂停' : '恢复'} disabled={busy !== null} onPress={() => void manageTask(task, 'schedule-pause')} /> : null}
                 <TextButton label="删除" disabled={busy !== null} onPress={() => void manageTask(task, 'schedule-delete')} />
               </View>
@@ -784,7 +832,7 @@ function scheduleUnavailableText(state: ScheduleServiceState | null): string {
   return state.error ?? state.reason ?? '定时任务不可用，尚未创建。'
 }
 
-function ActivityScreen({ unpaired, notices, onOpenChat, onConnect }: WorkbenchScreenProps) {
+function ActivityScreen({ unpaired, notices, onOpenChat, onConnect, onOpenActivity, onOpenScreen }: WorkbenchScreenProps) {
   const { p } = useTheme()
   const { team, refresh } = useTeam()
   const pending = pendingItemsOf(team)
@@ -793,7 +841,7 @@ function ActivityScreen({ unpaired, notices, onOpenChat, onConnect }: WorkbenchS
   const recent = [...notices].reverse().slice(0, 12)
   return (
     <View style={{ flex: 1 }}>
-      <WorkbenchHeader title="动态" caption="来自当前团队的真实通知与待处理事项" />
+      <WorkbenchHeader title="动态" caption="已配对设备的报告与重要事项" action={<TextButton label="收录规则" onPress={() => onOpenScreen('NotificationsSettings')} />} />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {unpaired ? <EmptyState title="尚未连接电脑" body="连接后才能读取团队动态；不会用演示数据填充列表。"
           action={<TextButton label="连接电脑" onPress={onConnect} primary />} /> : null}
@@ -807,9 +855,10 @@ function ActivityScreen({ unpaired, notices, onOpenChat, onConnect }: WorkbenchS
             const target = classified?.target
             return (
               <Pressable key={`${entry.seq ?? index}-${entry.kind ?? 'notice'}`} accessibilityRole="button" disabled={target === undefined}
-                onPress={() => { if (target !== undefined) onOpenChat(target) }} style={styles.linkRow}>
+                onPress={() => { if (onOpenActivity) onOpenActivity(entry); else if (target !== undefined) onOpenChat(target) }} style={styles.linkRow}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[typeScale.settingsRow, { color: p.ink }]} numberOfLines={1}>{entry.title ?? entry.name ?? entry.kind ?? '通知'}</Text>
+                  <Text style={[typeScale.caption, { color: p.ink3 }]}>{entry.hostName} · {entry.hostId.slice(0, 8)} · {new Date(entry.time ?? entry.receivedAt).toLocaleString()}</Text>
                   <Text style={[typeScale.small, { color: p.ink2 }]} numberOfLines={2}>{entry.text ?? '打开会话查看详情'}</Text>
                 </View>
                 <ChevronRightIcon size={16} color={p.ink3} />
@@ -865,11 +914,14 @@ function MineScreen({ unpaired, onConnect, onOpenScreen }: WorkbenchScreenProps)
       <WorkbenchHeader title="我的" caption="AI Workbench · 电脑、团队与设置" />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <MineSection title="电脑">
-          <MineRow label="当前电脑" value={computer?.name ?? (unpaired ? '未配对' : '未连接')} onPress={() => unpaired ? onConnect() : onOpenScreen('Computers')} />
+          <MineRow label="当前电脑" value={deviceLabel(computer)} onPress={() => unpaired ? onConnect() : onOpenScreen('Computers')} />
           <MineRow label="链接状态" value={unpaired ? '需连接电脑' : online ? '已连接' : '离线'} onPress={() => unpaired ? onConnect() : onOpenScreen('Computers')} />
-          <MineRow label="添加或切换电脑" onPress={computers.add} />
+          <MineRow label="设备管理 / 切换" onPress={() => unpaired ? computers.add() : onOpenScreen('Computers')} />
+          <MineRow label="添加电脑" onPress={computers.add} />
         </MineSection>
         <MineSection title="团队">
+          <MineRow label="会话与归档" onPress={() => open('Conversations')} />
+          <MineRow label="全部定时任务" onPress={() => open('Schedules')} />
           <MineRow label="Bot" value={value(String(bots.length))} onPress={() => open('Settings')} />
           <MineRow label="模型" value={value(String(models.length))} onPress={() => open('Providers')} />
           <MineRow label="模型服务商" value={value(hello ? '已连接主机' : '未知')} onPress={() => open('Providers')} />

@@ -14,6 +14,7 @@ import { FishLogo, PinMarkIcon } from '../ui/icons.tsx'
 import { roomTitle, workPhrase, type WorkDetail } from '../ui/phrases.ts'
 import { teamListEmptyMessage } from '../nav/team-list-empty.ts'
 import { cleanPreview } from './chat/settled.ts'
+import { deviceLabel } from '../workbench/device-label.ts'
 
 export interface ChatTarget { kind: 'bot' | 'room' | 'agent'; id: string; focus?: string }
 
@@ -109,6 +110,7 @@ export function TeamList({ onOpen, query = '', current }: { onOpen: (target: Cha
                   style={({ pressed }) => [styles.tile, { backgroundColor: pressed || current === main.id ? p.active : p.hover }]}>
                   <Avatar bot={main} dark={dark} size={52} ring={p.sidebar} main state={botMarkState(team, main, { replied })} live />
                   <Text style={[typeScale.small, { color: p.ink, fontWeight: '600', marginTop: 6 }]} numberOfLines={1}>{main.name}</Text>
+                  <Text style={[typeScale.caption, { color: p.ink3 }]} numberOfLines={1}>{deviceLabel(computer)}</Text>
                   {main.role ? <View style={[styles.tag, { backgroundColor: p.active }]}><Text style={{ fontSize: 11, lineHeight: 15, color: p.ink2 }} numberOfLines={1}>{main.role}</Text></View> : null}
                 </Pressable>
               )
@@ -137,6 +139,7 @@ function BotRow({ bot, p, dark, mains, state, shown, preview, unread, selected, 
   bot: Bot; p: ReturnType<typeof useTheme>['p']; dark: boolean; mains: Set<string>
   state: string; shown: boolean; preview?: string; unread?: boolean; selected?: boolean; onPress: () => void
 }) {
+  const { computer } = useTeam()
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, (pressed || selected) && { backgroundColor: p.hover }]}>
       <MarksShown.Provider value={shown}>
@@ -149,6 +152,7 @@ function BotRow({ bot, p, dark, mains, state, shown, preview, unread, selected, 
           {unread === true ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.accent, marginLeft: 'auto' }} /> : null}
         </View>
         {preview ? <Text style={[typeScale.rowPreview, { color: p.ink2 }]} numberOfLines={1}>{preview}</Text> : null}
+        <Text style={[typeScale.caption, { color: p.ink3 }]} numberOfLines={1}>{deviceLabel(computer)}</Text>
       </View>
     </Pressable>
   )

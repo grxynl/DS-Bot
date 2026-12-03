@@ -1,10 +1,15 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ActivityIndicator, AppState, Dimensions, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as SecureStore from '../storage'
-import { onPrefsChange, readPrefs } from '../store.ts'
+import { listComputers, onPrefsChange, readPrefs } from '../store.ts'
+import { activitySnapshot, loadActivity, recordActivity, subscribeActivity } from '../workbench/activity-store.ts'
+import { retainNotice, type ActivityEntry } from '../workbench/report-policy.ts'
+import { deviceLabel } from '../workbench/device-label.ts'
+import { ScheduleEditor } from '../workbench/ScheduleEditor.tsx'
+import { Conversations } from '../workbench/Conversations.tsx'
 import { canBackOpenDrawer } from './drawer-back.ts'
 import { ChatVisibility } from './chat-visibility.ts'
 import { Drawer, useDrawer } from './Drawer.tsx'
@@ -168,7 +173,8 @@ function Pill({ title, bot, room, agent, bots }: { title: string; bot?: Paramete
 
 function Header({ title, bot, room, agent, bots = [], onMenu, onPill, onSide }: { title: string; bot?: Parameters<typeof Avatar>[0]['bot']; room?: Room; agent?: Agent; bots?: Bot[]; onMenu: () => void; onPill?: () => void; onSide?: () => void }) {
   const { p } = useTheme()
-  const { team, online } = useTeam()
+  const { team, online, computer } = useTeam()
+  const navigation = useNavigation<NavigationProp<ParamListBase>>()
   const pending = pendingCountOf(team) > 0
   const insets = useSafeAreaInsets()
   // The link dropped after the team loaded: the screen keeps what it shows and says so.
@@ -192,6 +198,7 @@ function Header({ title, bot, room, agent, bots = [], onMenu, onPill, onSide }: 
         </Pressable>
       ) : <View style={{ width: 44 }} />}
     </View>
+    <Pressable accessibilityRole="button" accessibilityLabel="切换设备" onPress={() => navigation.navigate('Settings', { screen: 'Computers', initial: false })} style={{ alignItems: 'center', paddingBottom: 6, minHeight: 32 }}><Text style={[typeScale.caption, { color: p.ink3 }]}>{deviceLabel(computer)} · 切换</Text></Pressable>
     {reconnecting ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingBottom: 6 }} accessibilityRole="alert">
         <ActivityIndicator size="small" color={p.ink3} />
@@ -301,6 +308,7 @@ function NoticeBanner({ chatVisible, onOpen }: { chatVisible: boolean; onOpen: (
   const hostIdRef = useRef<string>('')
   const hostNameRef = useRef<string | undefined>(undefined)
   const bootRef = useRef<string | undefined>(undefined)
+  const notificationPrefs = useRef(readNotifyPrefsFromRecord({}))
   const fallbackId = (team?.bots?.find(b => b.id === team?.mainBotId) ?? team?.bots?.[0])?.id
   fallbackRef.current = fallbackId
   hostIdRef.current = computer?.hostDeviceId ?? ''
@@ -309,6 +317,7 @@ function NoticeBanner({ chatVisible, onOpen }: { chatVisible: boolean; onOpen: (
   useEffect(() => {
     const read = () => void readPrefs().then(prefs => {
       const parsed = readNotifyPrefsFromRecord(prefs)
+      notificationPrefs.current = parsed
       banners.current = Platform.OS === 'android' ? parsed.enabled && parsed.banners : parsed.banners
     })
     read()
@@ -351,6 +360,8 @@ function NoticeBanner({ chatVisible, onOpen }: { chatVisible: boolean; onOpen: (
         return
       }
       if (!banners.current) return
+      const prefs = notificationPrefs.current
+      if (prefs.reportOnly && !retainNotice(entry, prefs.reportPrefix)) return
       // The chat on screen already shows its own messages and cards.
       if (active?.kind === target.kind && active.id === target.id) return
       const copy = formatNoticeNotification(entry, { preview: true })
@@ -386,6 +397,8 @@ function Inner({ initial }: { initial: ChatTarget | null }) {
       <Stack.Screen name="GroupSettings" component={GroupSettings} />
       <Stack.Screen name="Memory" component={Memory} />
       <Stack.Screen name="Schedules" component={Schedules} />
+      <Stack.Screen name="ScheduleEditor" component={ScheduleEditor} />
+      <Stack.Screen name="Conversations" component={Conversations} />
       <Stack.Screen name="Folder" component={Folder} />
       <Stack.Screen name="Usage" component={Usage} />
       <Stack.Screen name="BotBrowser">{({ route, navigation }: any) => <BotBrowser bot={route.params.bot} navigation={navigation} />}</Stack.Screen>
@@ -461,18 +474,20 @@ export function UnpairedShell() {
 
 export default function ShellB({ openLink, onOpenLinkHandled }: { openLink?: OpenChatLink | null; onOpenLinkHandled?: () => void } = {}) {
   const { p } = useTheme()
-  const { computer, onFeed, team } = useTeam()
+  const { computer, onFeed, team, hello } = useTeam()
   const computers = useContext(ComputersCtx)
   const [tab, setTab] = useState<WorkbenchTab>('chat')
-  const [notices, setNotices] = useState<NoticeEntry[]>([])
-  useEffect(() => { setNotices([]) }, [computer?.hostDeviceId])
+  const notices = useSyncExternalStore(subscribeActivity, activitySnapshot)
+  const [activityError, setActivityError] = useState<string | null>(null)
+  const [pendingActivity, setPendingActivity] = useState<ActivityEntry | null>(null)
+  useEffect(() => { void loadActivity().catch(() => setActivityError('动态历史无法读取，请稍后重试')) }, [])
   useEffect(() => {
     if (!onFeed) return
     return onFeed((event, data) => {
       if (event !== 'notice' || !ALL_NOTICE_KINDS.has(String(data?.kind ?? ''))) return
-      setNotices(items => [...items.slice(-19), data as NoticeEntry])
+      if (computer) void recordActivity(data as NoticeEntry, { hostId: computer.hostDeviceId, hostName: computer.alias || computer.name, boot: hello?.boot }).catch(() => setActivityError('动态保存失败，请在聊天中查看原回复'))
     })
-  }, [onFeed])
+  }, [onFeed, computer, hello?.boot])
   const width = Math.min(Dimensions.get('window').width * 0.85, 340)
   // Render the navigator only once the saved chat is known, so it can start on it.
   const [saved, setSaved] = useState<ChatTarget | null | undefined>(undefined)
@@ -506,18 +521,33 @@ export default function ShellB({ openLink, onOpenLinkHandled }: { openLink?: Ope
     }
     onOpenLinkHandled?.()
   }, [saved, openLink, hostMatches, navigation, onOpenLinkHandled])
-  if (saved === undefined) return <View style={{ flex: 1, backgroundColor: p.main }} />
   const initialTarget = openLink && hostMatches && (openLink.kind === 'bot' || openLink.kind === 'room') && openLink.id
     ? { kind: openLink.kind, id: openLink.id }
-    : saved
+    : saved ?? null
   const pending = pendingCountOf(team)
   const openChatTab = (target: ChatTarget) => { setTab('chat'); openChat(navigation, target) }
+  const openActivity = async (entry: ActivityEntry) => {
+    const savedDevices = await listComputers()
+    if (!savedDevices.computers.some(item => item.hostDeviceId === entry.hostId)) { setActivityError('该设备已取消配对，请重新连接后查看原会话'); return }
+    setActivityError(null); setPendingActivity(entry)
+    if (computer?.hostDeviceId !== entry.hostId) computers.switchTo(entry.hostId)
+  }
+  useEffect(() => {
+    if (!pendingActivity || computer?.hostDeviceId !== pendingActivity.hostId || !team) return
+    const entry = pendingActivity
+    const id = entry.roomId || entry.botId
+    const exists = entry.roomId ? team.rooms?.some(room => room.id === id) : team.bots?.some(bot => bot.id === id)
+    if (!exists) { setActivityError('原会话已不存在或设备团队尚未加载'); setPendingActivity(null); return }
+    setPendingActivity(null)
+    if (id) openChatTab({ kind: entry.roomId ? 'room' : 'bot', id })
+  }, [pendingActivity, computer?.hostDeviceId, team])
   const openScreen = (name: string, params?: Record<string, unknown>) => {
     setTab('chat')
     const settingsScreens = new Set(['Computers', 'Providers', 'Connectors', 'Capabilities', 'TeamUsage', 'Location', 'Updates', 'About', 'NotificationsSettings', 'Secrets', 'AppUpdate', 'Folder'])
     if (settingsScreens.has(name)) navigation.navigate('Settings', { screen: name, initial: false })
     else navigation.navigate(name, params)
   }
+  if (saved === undefined) return <View style={{ flex: 1, backgroundColor: p.main }} />
   return (
     <Drawer width={width} content={<DrawerContent />} edgeEnabled={top === 'Chat' && tab === 'chat'} backOpens={() => tab === 'chat' && canBackOpenDrawer(navigation.getState())}>
       <View style={{ flex: 1 }}>
@@ -529,9 +559,10 @@ export default function ShellB({ openLink, onOpenLinkHandled }: { openLink?: Ope
           </ChatVisibility.Provider>
           {tab !== 'chat' ? <View style={StyleSheet.absoluteFill}>
             <WorkbenchScreen tab={tab} unpaired={computer === null} notices={notices} onConnect={computers.add}
-              onOpenChat={openChatTab} onOpenScreen={openScreen} />
+              onOpenChat={openChatTab} onOpenScreen={openScreen} onOpenActivity={entry => void openActivity(entry).catch(() => setActivityError('无法切换设备，请在设备管理中重试'))} />
           </View> : null}
           <NoticeBanner chatVisible={tab === 'chat'} onOpen={openChatTab} />
+          {activityError ? <Pressable onPress={() => setActivityError(null)} style={{ padding: 12, backgroundColor: p.card }}><Text accessibilityRole="alert" style={{ color: p.danger }}>{activityError}</Text></Pressable> : null}
         </View>
         {tab !== 'chat' || top === 'Chat' ? <WorkbenchTabs tab={tab} onChange={setTab} pending={pending} /> : null}
       </View>

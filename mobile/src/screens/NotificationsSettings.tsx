@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AppState, Linking, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
+import { AppState, Linking, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
+import { reportPrefix } from '../workbench/report-policy.ts'
 import { readPrefs, writePrefs } from '../store.ts'
 import { useTeam } from '../team/context.tsx'
 import {
@@ -34,6 +35,8 @@ export function NotificationsSettings({ navigation }: any) {
   const { p } = useTheme()
   const { computer, call, hello, online } = useTeam()
   const [rawPrefs, setRawPrefs] = useState<Record<string, string>>({})
+  const [prefixDraft, setPrefixDraft] = useState('【报告】')
+  const [ruleStatus, setRuleStatus] = useState('')
   const [granted, setGranted] = useState<boolean | undefined>(undefined)
   const [bgStatus, setBgStatus] = useState<BackgroundStatus | null>(null)
   const [testSent, setTestSent] = useState<boolean | null>(null)
@@ -66,7 +69,7 @@ export function NotificationsSettings({ navigation }: any) {
   }, [androidSdk, computer?.name])
 
   useEffect(() => {
-    void readPrefs().then(setRawPrefs)
+    void readPrefs().then(prefs => { setRawPrefs(prefs); setPrefixDraft(reportPrefix(prefs.reportPrefix)) })
     refreshStatus()
     if (Platform.OS !== 'android') return
     const sub = AppState.addEventListener('change', next => { if (next === 'active') refreshStatus(true) })
@@ -161,6 +164,18 @@ export function NotificationsSettings({ navigation }: any) {
     <Screen>
       <Back title={t('Notifications')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        <Section label="动态与报告规则">
+          <View style={{ padding: 16, gap: 12 }}>
+            <Text style={{ color: p.ink2 }}>动态只收录以指定标记开头的报告，以及审批、问题和阻塞提醒。普通回复保留在聊天中。</Text>
+            <TextInput accessibilityLabel="报告开头标记" value={prefixDraft} onChangeText={setPrefixDraft} maxLength={64} autoCapitalize="none" style={{ color: p.ink, backgroundColor: p.hover, padding: 12, borderRadius: 10 }} />
+            <Pressable accessibilityRole="button" onPress={() => {
+              if (prefixDraft.trim() !== reportPrefix(prefixDraft)) { setRuleStatus('请输入 1–64 字的单行标记'); return }
+              void updatePref({ reportPrefix: reportPrefix(prefixDraft) }).then(() => setRuleStatus('规则已保存。已有任务请编辑提示词，使最终报告以此标记开头。')).catch(() => setRuleStatus('保存失败，请重试'))
+            }} style={{ paddingVertical: 12 }}><Text style={{ color: p.accent }}>保存收录规则</Text></Pressable>
+            {ruleStatus ? <Text style={{ color: p.ink2 }}>{ruleStatus}</Text> : null}
+          </View>
+          <Row label="通知也只推送报告与重要事项" end={<Switch value={prefs.reportOnly} onValueChange={on => void updatePref({ notifyReportOnly: on ? 'on' : 'off' })} trackColor={{ false: p.line2, true: p.accent }} thumbColor={p.knob} />} />
+        </Section>
         {Platform.OS === 'android' ? (
           <Section label={t('System permission')}>
             <Row

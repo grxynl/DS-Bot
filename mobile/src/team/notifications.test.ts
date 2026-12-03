@@ -58,7 +58,9 @@ test('shouldPostSystemNotification honors toggles and foreground suppression', (
   assert.equal(defaults.enabled, true)
   assert.equal(defaults.bgMode, 'periodic')
 
-  const msg = { kind: 'message', botId: 'b1', name: 'Chief', text: 'Finished build' }
+  const msg = { kind: 'message', botId: 'b1', name: 'Chief', text: '【报告】Finished build' }
+  assert.equal(shouldPostSystemNotification({ ...msg, text: 'Still working' }, defaults, { appActive: false, activeChat: null }), null)
+  assert.ok(shouldPostSystemNotification({ ...msg, text: 'Still working' }, readNotifyPrefsFromRecord({ notifyReportOnly: 'off' }), { appActive: false, activeChat: null }))
   assert.ok(shouldPostSystemNotification(msg, defaults, { appActive: false, activeChat: null, hostId: 'h1' }))
   assert.equal(shouldPostSystemNotification(msg, defaults, { appActive: true, activeChat: null, hostId: 'h1' }), null)
 

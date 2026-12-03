@@ -8,7 +8,7 @@ export interface PhoneIdentity extends DeviceIdentity {
 export interface StoredComputer extends SavedComputer { addedAt: number }
 interface ComputerList { activeId: string | null; computers: StoredComputer[] }
 
-export type SavedComputer = Omit<PairingOffer, 'code'>
+export type SavedComputer = Omit<PairingOffer, 'code'> & { alias?: string }
 
 const IDENTITY = 'dsbot.identity'
 const COMPUTER = 'dsbot.computer'
@@ -73,7 +73,7 @@ export async function addComputer(offer: PairingOffer): Promise<SavedComputer> {
   const list = await listComputers()
   // Pairing again with a known computer (new Server address, new key) replaces its entry in place.
   const known = list.computers.find(item => item.hostDeviceId === offer.hostDeviceId)
-  const computer: StoredComputer = { server: offer.server, hostDeviceId: offer.hostDeviceId, hostKey: offer.hostKey, name: offer.name, addedAt: known?.addedAt ?? Date.now() }
+  const computer: StoredComputer = { server: offer.server, hostDeviceId: offer.hostDeviceId, hostKey: offer.hostKey, name: offer.name, alias: known?.alias, addedAt: known?.addedAt ?? Date.now() }
   list.computers = known === undefined ? [...list.computers, computer] : list.computers.map(item => item === known ? computer : item)
   list.activeId = computer.hostDeviceId
   await SecureStore.setItemAsync(COMPUTERS, JSON.stringify(list), LOCAL)
@@ -82,7 +82,17 @@ export async function addComputer(offer: PairingOffer): Promise<SavedComputer> {
 
 export async function setActiveComputer(hostDeviceId: string): Promise<void> {
   const list = await listComputers()
+  if (!list.computers.some(item => item.hostDeviceId === hostDeviceId)) throw new Error('设备尚未配对')
   list.activeId = hostDeviceId
+  await SecureStore.setItemAsync(COMPUTERS, JSON.stringify(list), LOCAL)
+}
+
+/** 本机显示名称，不改远端身份或配对密钥。 */
+export async function renameComputer(hostDeviceId: string, alias: string): Promise<void> {
+  const list = await listComputers()
+  const item = list.computers.find(entry => entry.hostDeviceId === hostDeviceId)
+  if (!item) throw new Error('设备尚未配对')
+  item.alias = alias.trim().slice(0, 60)
   await SecureStore.setItemAsync(COMPUTERS, JSON.stringify(list), LOCAL)
 }
 

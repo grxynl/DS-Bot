@@ -3,6 +3,7 @@
 
 import { t } from '../ui/i18n.ts'
 import type { ChatTarget } from '../screens/TeamList.tsx'
+import { reportPrefix, retainNotice } from '../workbench/report-policy.ts'
 
 export type BackgroundDeliveryMode = 'off' | 'periodic' | 'instant'
 
@@ -19,6 +20,8 @@ export interface NoticeEntry {
 }
 
 export interface NotifyPrefs {
+  reportOnly: boolean
+  reportPrefix: string
   enabled: boolean
   needsYou: boolean
   replies: boolean
@@ -85,6 +88,8 @@ export function readNotifyPrefsFromRecord(prefs: Record<string, string>): Notify
     ? rawMode
     : 'periodic'
   return {
+    reportOnly: prefs.notifyReportOnly !== 'off',
+    reportPrefix: reportPrefix(prefs.reportPrefix),
     enabled: prefs.notifyEnabled !== 'off',
     needsYou: prefs.notifyNeedsYou !== 'off',
     replies: prefs.notifyReplies !== 'off',
@@ -130,6 +135,7 @@ export function shouldPostSystemNotification(
   ctx: { appActive: boolean; activeChat: ChatTarget | null; hostId?: string },
 ): ClassifiedNotice | null {
   if (!prefs.enabled) return null
+  if (prefs.reportOnly && !retainNotice(notice, prefs.reportPrefix)) return null
   const info = classifyNotice(notice, ctx.hostId ?? '')
   if (info === null) return null
   if (info.category === 'needs_you' && !prefs.needsYou) return null

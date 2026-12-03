@@ -1,4 +1,5 @@
 import type { ProjectBinding, ProjectBindingKind, ProjectRecord } from './projects.ts'
+import { reportInstructions } from './report-policy.ts'
 
 // The names and payloads below are the v0.4.5 host operations the native app
 // already uses: `send` (ds-bot/src/host/channel.js channel 'send'), and the
@@ -11,12 +12,13 @@ export const SCHEDULES_ENDPOINT = 'schedules' as const
 export const DEFAULT_SCHEDULE_TIME_ZONE = 'Asia/Shanghai'
 export const DEFAULT_INSPECTION_TIME = '09:00'
 
-export type InspectionProject = Pick<ProjectRecord, 'id' | 'name' | 'description' | 'businessUrl' | 'workspaceContext'>
+export type InspectionProject = Pick<ProjectRecord, 'id' | 'name' | 'description' | 'businessUrl' | 'workspaceContext' | 'workspacePath' | 'workspaceHostId'>
 
 export interface DailyInspectionInput {
   project: InspectionProject
   now?: Date
   requestId?: string
+  reportPrefix?: string
 }
 
 export interface DataSubscriptionCadence {
@@ -26,6 +28,7 @@ export interface DataSubscriptionCadence {
 }
 
 export interface DataSubscriptionInput {
+  reportPrefix?: string
   project: InspectionProject
   request: string
   cadence: DataSubscriptionCadence
@@ -276,6 +279,7 @@ export function buildDailyInspectionPrompt(input: DailyInspectionInput): string 
     '',
     '【项目】',
     ...projectIdentityLines(input.project),
+    ...(input.project.workspacePath ? [`- 设备 ${input.project.workspaceHostId} 上的项目目录：${input.project.workspacePath}`] : []),
     `- 请求时间：${shanghaiTimestamp(now)}（Asia/Shanghai）`,
     '',
     '【运行日期】',
@@ -318,6 +322,7 @@ export function buildDailyInspectionPrompt(input: DailyInspectionInput): string 
     '- 阶段：确认交易日历 → 读取项目输入 → 核对模拟选股/风控/委托/成交 → 核对完整/发布/消费 → 新闻 → 异常/修复/复核 → 汇总。',
     '',
     '【最终输出模板】',
+    reportInstructions(input.reportPrefix),
     '## 1. 巡检结论',
     '## 2. 交易日历与上一官方交易日',
     '## 3. 今日模拟选股',
@@ -360,6 +365,7 @@ export function buildDataSubscriptionPrompt(input: DataSubscriptionInput): strin
     '',
     '【项目】',
     ...projectIdentityLines(input.project),
+    ...(input.project.workspacePath ? [`- 设备 ${input.project.workspaceHostId} 上的项目目录：${input.project.workspacePath}`] : []),
     `- 请求时间：${shanghaiTimestamp(now)}（Asia/Shanghai）`,
     '',
     '【订阅需求】',
@@ -391,6 +397,7 @@ export function buildDataSubscriptionPrompt(input: DataSubscriptionInput): strin
     '- 开始时给出执行计划；之后仅在阶段变化或发现异常时更新，不刷屏。',
     '',
     '【最终输出模板】',
+    reportInstructions(input.reportPrefix),
     '## 1. 本次订阅结论',
     '## 2. 数据完整性 / 发布 / 消费',
     '## 3. 采集心跳与来源节奏',

@@ -318,3 +318,11 @@ test('parseProjectsStorage drops an invalid binding kind but keeps the project',
   assert.equal(restored.projects[0].binding, null)
   assert.deepEqual(restored.recovery?.repairedIds, ['custom'])
 })
+
+test('project directory retains its device identity through save and reload', () => {
+  const value = createProjectRecord({ id: 'scoped', name: 'Scoped', workspacePath: '/workspace/projects/dev/StockPro', workspaceHostId: 'host-106', binding: { hostId: 'host-106', kind: 'bot', targetId: 'b' } }, NOW)
+  const restored = parseProjectsStorage(serializeProjects([value]), NOW)
+  assert.equal(restored.projects[0].workspacePath, value.workspacePath)
+  assert.equal(restored.projects[0].workspaceHostId, 'host-106')
+  assert.equal(restored.recovery, null)
+})

@@ -126,6 +126,7 @@ export function AppUpdate({ navigation }: any) {
         <Section label={t('Phone app')}>
           <Row label={t('Current version')} value={`v${update.currentVersion}`} />
           <Row label={t('Update server')} value={mirror || WORKBENCH_UPDATE_BASE} />
+          <Row label="恢复默认更新地址并重试" onPress={() => void clearMirror()} />
           <Row
             label={t('Status')}
             value={statusLabel}

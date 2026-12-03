@@ -119,7 +119,7 @@ export function businessNavigationAllowed(configuredUrl: string, requestedUrl: s
 
 export function scheduleStatusLabel(task: ScheduleTaskSummary): string {
   const status = task.state ?? task.status
-  if (status === 'active' || status === 'scheduled') return '运行中'
+  if (status === 'active' || status === 'scheduled') return '已启用 · 等待执行'
   if (status === 'paused') return '已暂停'
   if (status === 'overdue') return '已到期'
   if (status === 'finished' || status === 'ended') return '已结束'

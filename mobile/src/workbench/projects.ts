@@ -29,6 +29,9 @@ export interface ProjectRecord {
   businessUrl: string
   /** Free-form workspace context; empty stays unknown. */
   workspaceContext: string
+  /** 明确设备上的目录；不根据当前连接推断归属。 */
+  workspacePath?: string
+  workspaceHostId?: string
   relatedProjectIds: string[]
   pinned: boolean
   /** Null until the user explicitly binds a bot or room on one computer. */
@@ -70,6 +73,8 @@ export interface NewProjectInput {
   description?: string
   businessUrl?: string
   workspaceContext?: string
+  workspacePath?: string
+  workspaceHostId?: string
   relatedProjectIds?: string[]
   pinned?: boolean
   binding?: ProjectBinding | null
@@ -238,6 +243,8 @@ function restoreProject(value: unknown, now: number): RestoredProject | null {
       description,
       businessUrl,
       workspaceContext: context,
+      ...(typeof value.workspacePath === 'string' && typeof value.workspaceHostId === 'string'
+        ? { workspacePath: value.workspacePath.slice(0, 2000), workspaceHostId: value.workspaceHostId.slice(0, 256) } : {}),
       relatedProjectIds,
       pinned,
       binding,
@@ -422,6 +429,7 @@ export function createProjectRecord(input: NewProjectInput, now = Date.now()): P
     description: input.description ?? '',
     businessUrl: input.businessUrl ?? '',
     workspaceContext: input.workspaceContext ?? '',
+    ...(input.workspacePath ? { workspacePath: input.workspacePath, workspaceHostId: input.workspaceHostId } : {}),
     relatedProjectIds: input.relatedProjectIds ?? [],
     pinned: input.pinned ?? false,
     binding: input.binding ?? null,
