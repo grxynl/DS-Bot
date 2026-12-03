@@ -29,14 +29,14 @@ export function ScheduleEditor({ route, navigation }: any) {
       if (!view.canEdit) throw new Error('当前设备尚不支持编辑定时任务，请更新设备服务')
       const found = view.tasks?.find(entry => entry.id === route.params?.id)
       if (!found) throw new Error('任务已删除或不属于当前设备')
-      setTask(found); setTitle(found.title); setPrompt(found.prompt); setTime(found.time ?? ''); setZone(found.timeZone ?? 'Asia/Shanghai')
+      setTask(found); setTitle(found.title); setPrompt(found.prompt); setTime(found.time?.replace(/\.000$/, '') ?? ''); setZone(found.timeZone ?? 'Asia/Shanghai')
     } catch (e) { setError(String((e as Error).message ?? e)) } finally { setBusy(false) }
   }
   useEffect(() => { setTask(null); void load() }, [call, route.params?.id, computer?.hostDeviceId])
   const save = async () => {
     if (!task || !online) return
     if (!title.trim() || !prompt.trim()) { setError('标题和执行内容不能为空'); return }
-    const timingChanged = task.kind === 'daily' && (time !== task.time || zone !== task.timeZone)
+    const timingChanged = task.kind === 'daily' && (time !== task.time?.replace(/\.000$/, '') || zone !== task.timeZone)
     if (timingChanged && (!isValidScheduleTime(time) || !isValidScheduleTimeZone(zone))) { setError('请填写有效的时间和时区'); return }
     setBusy(true); setError(null); setNotice('')
     try {

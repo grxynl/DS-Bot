@@ -1,9 +1,9 @@
 services:
   team:
-    image: ai-workbench-runtime:0.4.2-dsh0.2.2rc5
+    image: ai-workbench-runtime:0.4.3-dsh0.2.2rc5
     container_name: ai-workbench-team
     hostname: ai-workbench-106
-    command: [--public-url, "https://api.grxynl.com/aiapp/console/", --patch, /opt/workbench/permissions.patch.yml]
+    command: [--public-url, "https://api.grxynl.com/aiapp/console/"]
     network_mode: host
     restart: unless-stopped
     init: true
@@ -26,7 +26,7 @@ services:
       - /home/grx/deploy/ai-workbench/team-data:/data
       - /home/grx/deploy/ai-workbench/workspace:/workspace
       - /home/grx/deploy/ai-workbench/integrations:/opt/workbench-integrations:ro
-      - /home/grx/deploy/ai-workbench/config/permissions.patch.yml:/opt/workbench/permissions.patch.yml:ro
+      - /home/grx/deploy/ai-workbench/config/permissions.patch.yml:/opt/ds-bot/docker.patch.yml:ro
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:18881/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
       start_period: 120s

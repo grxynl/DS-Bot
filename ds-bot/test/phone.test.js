@@ -168,6 +168,8 @@ test('remote state and live polls never disclose pairing offers, including attac
 })
 
 test('the host enforces a default-deny browser allowlist across every channel route, and fails closed on unknown devices', async t => {
+  assert.equal(BROWSER_ALLOWED.has('schedule-update'), true)
+  assert.equal(BROWSER_ALLOWED.has('set-flags'), true)
   const channelSrc = readFileSync(new URL('../src/host/channel.js', import.meta.url), 'utf8')
   const computerSrc = readFileSync(new URL('../src/host/computer/index.js', import.meta.url), 'utf8')
   const workspaceSrc = readFileSync(new URL('../src/host/workspace-panel.js', import.meta.url), 'utf8')

@@ -15,3 +15,6 @@
         approval: never
         name: Administrator (container)
     defaultPreset: danger-full-access
+- id: bot
+  config:
+    workspace: /workspace
