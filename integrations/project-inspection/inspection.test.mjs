@@ -25,6 +25,11 @@ test('configured origins and resources reject credential URLs and arbitrary rout
   await assert.rejects(readEvidence(config, { project: 'stockpro', resource: '../../admin' }), /UNKNOWN_RESOURCE/)
   await assert.rejects(readEvidence(config, { project: 'stockpro', resource: 'news', params: { url: 'http://attacker.test' } }), /INVALID_PARAMETERS/)
   await assert.rejects(readEvidence(config, { project: 'stockpro', resource: 'news', params: { limit: 9999 } }), /INVALID_LIMIT/)
+  for (const name of ['__proto__', 'constructor', 'toString']) {
+    await assert.rejects(readEvidence(config, { project: name, resource: 'news' }), /UNKNOWN_PROJECT/)
+    await assert.rejects(readEvidence(config, { project: 'stockpro', resource: name }), /UNKNOWN_RESOURCE/)
+  }
+  assert.throws(() => validateConfig(JSON.parse('{"projects":{"__proto__":{"kind":"stockpro","baseUrl":"https://example.com"}}}')), /INVALID_PROJECT/)
 })
 
 test('real GET returns evidence with token redaction and no fabricated healthy state', async () => {
@@ -32,7 +37,7 @@ test('real GET returns evidence with token redaction and no fabricated healthy s
     assert.equal(request.method, 'GET')
     assert.equal(request.url, '/api/v1/text/news?limit=5')
     assert.equal(request.headers.authorization, 'Bearer fixture-private-token')
-    response.end(JSON.stringify({ code: 0, data: { token: 'fixture-private-token', password: 'do-not-output', title: 'news', source_time: '2026-12-03T08:00:00+08:00' } }))
+    response.end(JSON.stringify({ code: 0, data: { token: 'fixture-private-token', password: 'do-not-output', clientSecret: 'hidden-client', private_key: 'hidden-private', note: 'token=hidden-query Bearer hidden-auth', title: 'news', source_time: '2026-12-03T08:00:00+08:00' } }))
   }, async origin => {
     const result = await readEvidence(configFor(origin, { tokenEnv: 'TEST_READ_TOKEN' }), { project: 'stockpro', resource: 'news', params: { limit: 5 } }, { env: { TEST_READ_TOKEN: 'fixture-private-token' } })
     assert.equal(result.state, 'evidence')
@@ -41,6 +46,7 @@ test('real GET returns evidence with token redaction and no fabricated healthy s
     assert.equal(result.data.data.title, 'news')
     assert.ok(!JSON.stringify(result).includes('fixture-private-token'))
     assert.ok(!JSON.stringify(result).includes('do-not-output'))
+    for (const text of ['hidden-client', 'hidden-private', 'hidden-query', 'hidden-auth']) assert.ok(!JSON.stringify(result).includes(text))
   })
 })
 
@@ -55,6 +61,19 @@ test('missing credentials, authorization errors and redirects stay unknown', asy
     const redirect = await readEvidence(configFor(origin), { project: 'stockpro', resource: 'news' })
     assert.equal(redirect.reason, 'redirect_refused')
     assert.equal(calls, 2)
+  })
+})
+
+test('DataCenter calendar uses the consumer credential separately from control reads', async () => {
+  await fixture((request, response) => {
+    const expected = request.url.includes('/calendar/') ? 'consumer-fixture' : 'control-fixture'
+    assert.equal(request.headers.authorization, `Bearer ${expected}`)
+    response.end(JSON.stringify({ status: 'UNKNOWN', rows: [] }))
+  }, async origin => {
+    const config = validateConfig({ projects: { dc: { kind: 'datacenter', baseUrl: origin, tokenEnv: 'CONTROL', resourceTokenEnv: { calendar: 'CONSUMER' } } } })
+    const deps = { env: { CONTROL: 'control-fixture', CONSUMER: 'consumer-fixture' } }
+    assert.equal((await readEvidence(config, { project: 'dc', resource: 'calendar', year: 2026 }, deps)).state, 'evidence')
+    assert.equal((await readEvidence(config, { project: 'dc', resource: 'overview' }, deps)).state, 'evidence')
   })
 })
 

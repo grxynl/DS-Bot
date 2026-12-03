@@ -2,6 +2,6 @@
   "timeoutMs": 10000,
   "projects": {
     "stockpro": { "kind": "stockpro", "baseUrl": "https://stockpro.example.com", "tokenEnv": "STOCKPRO_READ_TOKEN" },
-    "datacenter": { "kind": "datacenter", "baseUrl": "https://datacenter.example.com", "tokenEnv": "DATACENTER_READ_TOKEN" }
+    "datacenter": { "kind": "datacenter", "baseUrl": "https://datacenter.example.com", "tokenEnv": "DATACENTER_READ_TOKEN", "resourceTokenEnv": { "calendar": "DATACENTER_CONSUMER_TOKEN" } }
   }
 }

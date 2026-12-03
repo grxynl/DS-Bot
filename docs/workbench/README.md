@@ -32,6 +32,9 @@ DS Bot 的模型、Codex CLI / DSH、群聊、审批、定时任务、通知与�
 `config.example.json`。地址只写服务 origin，不带 `/api`、账号、密码或令牌。
 `tokenEnv` 是执行进程环境变量名。只读凭据由业务平台签发，在启动电脑服务的本地
 环境中设置；不要把实际值写到提示词、项目说明、手机或 Git。
+DataCenter 的控制台只读查询与消费者日历使用不同授权；通过
+`resourceTokenEnv: { "calendar": "DATACENTER_CONSUMER_TOKEN" }` 为日历单独指定
+消费者令牌环境变量，不能拿管理员身份代替数据集消费者授权。
 
 ```powershell
 node integrations/project-inspection/cli.mjs --config integrations/project-inspection/config.local.json --list
@@ -40,13 +43,17 @@ node integrations/project-inspection/cli.mjs --config integrations/project-inspe
 ```
 
 DSH 的 MCP 设置添加 stdio 服务：命令 `node`，参数为 `cli.mjs` 与配置文件的绝对路径
-和 `--mcp --config`。Codex Bot 使用 CLI 自己的 MCP 设置；DSH 的连接器不会自动传给它。
+和 `--mcp --config`。DSH 会清理子进程环境中的凭据形状变量：在连接器的 `env` 中显式
+声明 `STOCKPRO_READ_TOKEN`、`DATACENTER_READ_TOKEN`、`DATACENTER_CONSUMER_TOKEN`，
+值通过 DSH Secret Store 的 `$DSH_SECRET_...` 引用注入，不直接把实际值填入项目配置。
+Codex Bot 使用 CLI 自己的 MCP 设置；DSH 的连接器不会自动传给它。
 Codex 配置片段示例（路径改为本机绝对路径）：
 
 ```toml
 [mcp_servers.workbench]
 command = "node"
 args = ["E:/A0_pythonPro/ai-workbench/integrations/project-inspection/cli.mjs", "--mcp", "--config", "E:/A0_pythonPro/ai-workbench/integrations/project-inspection/config.local.json"]
+env_vars = ["STOCKPRO_READ_TOKEN", "DATACENTER_READ_TOKEN", "DATACENTER_CONSUMER_TOKEN"]
 ```
 
 工具名称：`workbench_projects`、`workbench_inspect`、`workbench_read`。

@@ -6,7 +6,7 @@ const SOURCES = {
     news: ['/api/v1/text/news', ['start_date', 'end_date', 'q', 'source', 'symbol', 'limit']],
     quality: ['/api/v1/quality/overview', []],
     services: ['/api/v1/ops/service-status', []],
-    readiness: ['/api/v1/ops/readiness', []],
+    readiness: ['/api/v1/ops/runtime-status', []],
     exceptions: ['/api/v1/ops/exceptions', ['limit']],
     repairs: ['/api/v1/ops/repairs', ['limit']],
   },
@@ -20,16 +20,16 @@ const SOURCES = {
   },
 }
 const MAX_BYTES = 2 * 1024 * 1024
-const SENSITIVE_KEY = /^(authorization|cookie|set-cookie|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|bearer|credentials?)$/i
+const SENSITIVE_KEY = /authorization|cookie|password|passwd|secret|api[_-]?key|private[_-]?key|token|credential|^pwd$|^session$/i
 
 function fail(code) { throw Object.assign(new Error(code), { code }) }
 
 /** 只接受配置内的正式服务来源，不接收工具调用方指定的 URL。 */
 export function validateConfig(raw) {
   if (!raw || typeof raw !== 'object' || !raw.projects || Array.isArray(raw.projects)) fail('INVALID_CONFIG')
-  const projects = {}
+  const projects = Object.create(null)
   for (const [id, project] of Object.entries(raw.projects)) {
-    if (!/^[a-z0-9_-]{1,64}$/.test(id) || !project || !SOURCES[project.kind]) fail('INVALID_PROJECT')
+    if (!/^[a-z0-9_-]{1,64}$/.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id) || !project || !Object.hasOwn(SOURCES, project.kind)) fail('INVALID_PROJECT')
     let url
     try { url = new URL(project.baseUrl) } catch { fail('INVALID_ORIGIN') }
     if (url.username || url.password || url.search || url.hash || url.pathname !== '/') fail('INVALID_ORIGIN')
@@ -37,7 +37,12 @@ export function validateConfig(raw) {
     const privateHost = host === 'localhost' || host === '[::1]' || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && privateHost)) fail('HTTPS_REQUIRED')
     if (project.tokenEnv !== undefined && !/^[A-Z][A-Z0-9_]{0,127}$/.test(project.tokenEnv)) fail('INVALID_TOKEN_REFERENCE')
-    projects[id] = { kind: project.kind, baseUrl: url.origin, ...(project.tokenEnv ? { tokenEnv: project.tokenEnv } : {}) }
+    const resourceTokenEnv = project.resourceTokenEnv ?? {}
+    if (!resourceTokenEnv || typeof resourceTokenEnv !== 'object' || Array.isArray(resourceTokenEnv)) fail('INVALID_TOKEN_REFERENCE')
+    for (const [resource, reference] of Object.entries(resourceTokenEnv)) {
+      if (!Object.hasOwn(SOURCES[project.kind], resource) || typeof reference !== 'string' || !/^[A-Z][A-Z0-9_]{0,127}$/.test(reference)) fail('INVALID_TOKEN_REFERENCE')
+    }
+    projects[id] = { kind: project.kind, baseUrl: url.origin, resourceTokenEnv, ...(project.tokenEnv ? { tokenEnv: project.tokenEnv } : {}) }
   }
   const timeoutMs = raw.timeoutMs ?? 10000
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) fail('INVALID_TIMEOUT')
@@ -56,6 +61,8 @@ function scrub(value, token, depth = 0) {
   if (depth > 30) return '[depth limit]'
   if (typeof value === 'string') {
     let text = value.replace(/\bBearer\s+[^\s"'<>]+/gi, 'Bearer [redacted]')
+      .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted]')
+      .replace(/((?:password|passwd|pwd|token|secret|api[_-]?key)\s*[=:]\s*)[^\s&"'<>]+/gi, '$1[redacted]')
     if (token) text = text.split(token).join('[redacted]')
     return text
   }
@@ -66,9 +73,9 @@ function scrub(value, token, depth = 0) {
 
 /** 仅执行固定白名单 GET；失败不解释为业务健康，HTTP 成功也不代表完整。 */
 export async function readEvidence(config, input, { env = process.env, fetch: fetchFn = globalThis.fetch } = {}) {
-  const project = config.projects[input.project]
+  const project = Object.hasOwn(config.projects, input.project) ? config.projects[input.project] : undefined
   if (!project) fail('UNKNOWN_PROJECT')
-  const source = SOURCES[project.kind][input.resource]
+  const source = Object.hasOwn(SOURCES[project.kind], input.resource) ? SOURCES[project.kind][input.resource] : undefined
   if (!source) fail('UNKNOWN_RESOURCE')
   const params = input.params ?? {}
   if (typeof params !== 'object' || params === null || Array.isArray(params)) fail('INVALID_PARAMETERS')
@@ -83,8 +90,9 @@ export async function readEvidence(config, input, { env = process.env, fetch: fe
   const url = new URL(source[0].replace('{year}', String(year)), project.baseUrl)
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value))
   const base = { project: input.project, resource: input.resource, source: url.href, retrievedAt: new Date().toISOString(), freshness: 'unknown', businessStatus: 'unknown' }
-  const token = project.tokenEnv ? env[project.tokenEnv] : undefined
-  if (project.tokenEnv && !token) return { ...base, state: 'unknown', reason: 'credential_not_configured' }
+  const tokenEnv = project.resourceTokenEnv?.[input.resource] ?? project.tokenEnv
+  const token = tokenEnv ? env[tokenEnv] : undefined
+  if (tokenEnv && !token) return { ...base, state: 'unknown', reason: 'credential_not_configured' }
   let response
   try {
     response = await fetchFn(url, { method: 'GET', headers: { accept: 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, redirect: 'manual', signal: AbortSignal.timeout(config.timeoutMs) })
@@ -116,7 +124,7 @@ export function listSources(config) {
 
 /** 汇总当前可取证据；缺失日历时保留未知，不用工作日算法伪造交易日。 */
 export async function inspectProject(config, { project, date }, dependencies) {
-  const entry = config.projects[project]
+  const entry = Object.hasOwn(config.projects, project) ? config.projects[project] : undefined
   if (!entry) fail('UNKNOWN_PROJECT')
   const effectiveDate = date ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date())
   if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) fail('INVALID_DATE')

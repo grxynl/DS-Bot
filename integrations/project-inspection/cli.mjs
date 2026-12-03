@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { createInterface } from 'node:readline'
 import { inspectProject, listSources, loadConfig, readEvidence } from './inspection.mjs'
 
 const args = process.argv.slice(2)
@@ -10,7 +9,7 @@ const objectSchema = properties => ({ type: 'object', properties, additionalProp
 const tools = [
   { name: 'workbench_projects', description: 'List configured project IDs and permitted read-only resources. No secrets.', inputSchema: objectSchema({}) },
   { name: 'workbench_inspect', description: 'Collect read-only project evidence for the current Shanghai date; unknown/unauthorized remains unknown.', inputSchema: { ...objectSchema({ project: { type: 'string' }, date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }), required: ['project'] } },
-  { name: 'workbench_read', description: 'Read a named formal API resource; never accepts arbitrary URLs, HTTP methods or commands.', inputSchema: { ...objectSchema({ project: { type: 'string' }, resource: { type: 'string' }, params: { type: 'object', additionalProperties: { type: ['string', 'number'] } }, year: { type: 'integer', minimum: 2000, maximum: 2100 } }), required: ['project', 'resource'] } },
+  { name: 'workbench_read', description: 'Read a named formal API resource; never accepts arbitrary URLs, HTTP methods or commands.', inputSchema: { ...objectSchema({ project: { type: 'string' }, resource: { type: 'string' }, params: { type: 'object', additionalProperties: { type: 'string' } }, year: { type: 'integer', minimum: 2000, maximum: 2100 } }), required: ['project', 'resource'] } },
 ]
 async function invoke(name, input = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('INVALID_ARGUMENTS')
@@ -21,8 +20,21 @@ async function invoke(name, input = {}) {
 }
 if (args.includes('--mcp')) {
   // MCP stdio uses newline-delimited JSON-RPC; logs go only to stderr.
-  const lines = createInterface({ input: process.stdin, crlfDelay: Infinity })
-  for await (const line of lines) {
+  async function* boundedLines() {
+    let pending = Buffer.alloc(0)
+    for await (const chunk of process.stdin) {
+      pending = Buffer.concat([pending, chunk])
+      let newline
+      while ((newline = pending.indexOf(10)) >= 0) {
+        if (newline > 65536) { console.error('REQUEST_TOO_LARGE'); process.exitCode = 1; return }
+        yield pending.subarray(0, newline).toString('utf8')
+        pending = pending.subarray(newline + 1)
+      }
+      if (pending.length > 65536) { console.error('REQUEST_TOO_LARGE'); process.exitCode = 1; return }
+    }
+    if (pending.length) yield pending.toString('utf8')
+  }
+  for await (const line of boundedLines()) {
     if (!line.trim()) continue
     let request
     try { if (Buffer.byteLength(line) > 65536) throw new Error(); request = JSON.parse(line) } catch { process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }) + '\n'); continue }
