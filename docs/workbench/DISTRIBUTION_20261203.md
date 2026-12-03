@@ -73,6 +73,7 @@ APK构建源码提交 `9fb99d300750c1a045fc651f93da706cbaba711c`。
 
 ## GitHub Fork状态
 
-本轮再次调用官方Fork接口仍返回403 `Resource not accessible by personal access token`。
-账户grxynl下未搜索到DS-Bot Fork。官方历史和upstream已保留；origin仍未设置，未谎报远端Fork成功。
-需要连接器获得目标仓库Fork权限，或用户创建Fork后提供地址；下载与更新服务不依赖该权限。
+此前调用Fork接口返回403 `Resource not accessible by personal access token`。
+2026-12-03用户已创建 <https://github.com/grxynl/DS-Bot>，已验证远端并设置为origin，官方upstream保留。
+本机Git尚无GitHub凭据，非交互推送未通过；完成Git Credential Manager授权后再推送
+`codex/ai-project-workbench`。下载与更新服务已上线，不依赖Git推送认证。

@@ -10,14 +10,17 @@ DS Bot 的模型、Codex CLI / DSH、群聊、审批、定时任务、通知与�
 ## 开始使用
 
 1. 在仓库 `link`、`mobile` 目录分别运行 `npm ci`。
-2. 电脑运行 `scripts/workbench/start.ps1`，首次准备可以加 `-PrepareOnly`。
+2. 在PowerShell 7中运行 `./scripts/workbench/start.ps1`，首次准备可以加 `-PrepareOnly`。
    它使用本仓库忽略目录 `.ds-bot-local` 保存独立团队，不读写另一套 DSH 团队。
 3. 在电脑设置模型，或添加 Codex CLI Bot。新版 Codex 可单独安装：
    `npm install --prefix .local-tools/codex-runtime @openai/codex@0.173.0`。
    启动脚本优先使用此版本，不替换系统 CLI。选择你有权限的模型；当前机器实测
    `group/group` 能完成请求。模型列表存在不代表该账户拥有调用权限。
-4. 手机安装本项目 APK，在“我的 → 电脑”扫描 DS Bot“设置 → 手机”的配对码。
-   Web 需要电脑生成的浏览器配对链接，手机码和浏览器码不能混用。
+4. 电脑DS Bot打开“设置 → 连接 → 手机”，点击“开启并配对”；已开启时点击“显示二维码”。
+   手机安装本项目 APK，在“我的 → 添加或切换电脑”扫码；未配对时点击“当前电脑”也可进入。
+   两端都需能连接中转服务器，电脑需保持运行和联网，不要求处于同一Wi-Fi。
+   默认中转地址为 `wss://relay.dsbot.app/v1/link`；`https://api.grxynl.com/aiapp/` 是下载和
+   更新入口，不能填入配对服务器框。Web需要电脑生成的浏览器配对链接，手机码和浏览器码不能混用。
 5. 在“项目”编辑 StockPro / DataCenter 的业务地址、工作区说明及执行 Bot/群。
    打开平台后用各平台自己的账号登录。项目别名不会创建同源隔离账号。
 6. 配置下述只读工具，打开每日自检提示词预览，点击执行。任务在原生对话内反馈；
@@ -90,7 +93,8 @@ APK 默认使用 `https://api.grxynl.com/aiapp` 自动检查更新，未配对�
 
 ## 跟随官方升级
 
-官方 remote 为 `upstream=https://github.com/Fei-Craft/DS-Bot.git`；当前基线为
+用户Fork的remote为 `origin=https://github.com/grxynl/DS-Bot.git`，产品分支为
+`codex/ai-project-workbench`。官方remote为 `upstream=https://github.com/Fei-Craft/DS-Bot.git`；当前基线为
 `v0.4.5 / eafb1caa20a3861c831c54733ba784d9d2138def`。完整历史已经拉取。
 产品扩展集中在 `mobile/src/workbench`、`integrations/project-inspection` 和
 `scripts/workbench`，原生 Shell/Boot 与打包插件保留少量集成修改。
@@ -103,5 +107,6 @@ git merge <next-reviewed-upstream-tag>
 
 更新后重新安装 `link/mobile/app` 锁定依赖，运行本项目检查和平台构建；若 host 改动，
 按上游 AGENTS 要求运行其测试。不要用官方 APK 覆盖本产品，不重置产品提交。
-GitHub Fork 当前因连接器令牌权限403未创建，本地仓库不是已完成的远端 Fork。
-待远端 `grxynl/ai-workbench` 创建后再设置 `origin` 并推送当前分支，保持 `upstream`。
+2026-12-03用户已创建Fork，已验证可读取并完成origin配置。当前本机Git Credential Manager
+没有GitHub账号凭据，非交互推送因缺少认证被拒；源码尚未推送。用户在本机完成GitHub授权后，
+运行 `git push -u origin codex/ai-project-workbench`，保留上游main及官方upstream。
