@@ -4,8 +4,8 @@ import {
   cleanSemver,
   compareSemver,
   pendingReleaseVersions,
-  RELEASE_NOTES,
 } from '../../../ds-bot/src/shared/release-notes.js'
+import { RELEASE_NOTES } from '../workbench/release-notes.ts'
 
 export const RELEASE_NOTES_SEEN_KEY = 'dsbot.release-notes.last-seen-version'
 const LOCAL = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }

@@ -39,5 +39,6 @@ __pycache__/
 
 # Per-machine execution tools and inspection credentials/configuration.
 /.local-tools/
+/.cxx/
 /.local-artifacts/
 /integrations/project-inspection/config.local.json

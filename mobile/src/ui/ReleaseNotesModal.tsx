@@ -3,15 +3,16 @@ import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'r
 import {
   cleanSemver,
   getReleaseEntry,
-  RELEASE_NOTES,
   selectReleaseNotes,
 } from '../../../ds-bot/src/shared/release-notes.js'
+import { RELEASE_NOTES } from '../workbench/release-notes.ts'
+import { WORKBENCH_UPDATES_ENABLED } from '../workbench/release.ts'
 import { currentAppVersion } from '../team/app-version.ts'
 import { closeMobileReleaseNotes, useMobileReleaseNotes, type MobileReleaseNotesEntry } from '../team/release-notes.ts'
 import { getLang, t } from './i18n.ts'
 import { radius, shadow, type, useTheme } from './tokens.ts'
 
-const RELEASES_URL = 'https://github.com/Fei-Craft/DS-Bot/releases'
+const RELEASES_URL = 'https://github.com/grxynl/ai-workbench/releases'
 
 function activeLocale(): string {
   const pref = getLang()
@@ -105,7 +106,7 @@ export function ReleaseNotesModal({
           </ScrollView>
 
           <View style={[styles.footer, { borderTopColor: p.line }]}>
-            <Pressable onPress={() => void Linking.openURL(RELEASES_URL)} style={styles.linkBtn}>
+            <Pressable disabled={!WORKBENCH_UPDATES_ENABLED} accessibilityState={{ disabled: !WORKBENCH_UPDATES_ENABLED }} onPress={() => void Linking.openURL(RELEASES_URL)} style={[styles.linkBtn, !WORKBENCH_UPDATES_ENABLED && { opacity: 0.4 }]}>
               <Text style={[type.caption, { color: p.ink2 }]}>{t('Full changelog')}</Text>
             </Pressable>
             <Pressable

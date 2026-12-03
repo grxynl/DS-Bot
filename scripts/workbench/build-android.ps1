@@ -41,7 +41,7 @@ try {
   try { & npx.cmd expo prebuild --platform android --no-install; if ($LASTEXITCODE) { throw 'Expo prebuild failed.' } } finally { Pop-Location }
   Push-Location (Join-Path $repoRoot 'mobile/android')
   try {
-    & ./gradlew.bat assembleRelease '-PreactNativeArchitectures=arm64-v8a' --console=plain --no-daemon
+    & ./gradlew.bat assembleRelease '-PreactNativeArchitectures=arm64-v8a' --init-script (Join-Path $PSScriptRoot 'windows-native.gradle') --console=plain --no-daemon
     if ($LASTEXITCODE) { throw 'Android build failed.' }
   } finally { Pop-Location }
   $apk = Join-Path $repoRoot 'mobile/android/app/build/outputs/apk/release/app-release.apk'

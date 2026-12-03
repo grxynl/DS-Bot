@@ -120,7 +120,7 @@ export function AppUpdate({ navigation }: any) {
       <Back title={t('App update')} onBack={() => navigation.goBack()} />
       {!WORKBENCH_UPDATES_ENABLED ? <View style={{ padding: 24, gap: 12 }}>
         <Text style={[typeScale.headerTitle, { color: p.ink }]}>AI Workbench · v{update.currentVersion}</Text>
-        <Text style={[typeScale.settingsRow, { color: p.ink2 }]}>当前使用独立安装包更新。专属发布通道启用后，这里会提供更新检查。</Text>
+        <Text style={[typeScale.settingsRow, { color: p.ink2 }]}>{t('Install updates from the AI Workbench package. Update checks will appear when its release channel is enabled.')}</Text>
       </View> :
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <Section label={t('Phone app')}>
