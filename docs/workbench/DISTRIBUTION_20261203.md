@@ -3,17 +3,18 @@
 ## 已上线入口
 
 - 下载页：<https://api.grxynl.com/aiapp/>
-- 安装包：<https://api.grxynl.com/aiapp/releases/0.4.4/AI-Workbench-0.4.4-android.apk>
+- 安装包：<https://api.grxynl.com/aiapp/releases/0.4.5/AI-Workbench-0.4.5-android.apk>
 - 更新清单：<https://api.grxynl.com/aiapp/latest-android.json>
-- 校验文件：<https://api.grxynl.com/aiapp/releases/0.4.4/SHA256SUMS.txt>
+- 校验文件：<https://api.grxynl.com/aiapp/releases/0.4.5/SHA256SUMS.txt>
 
-版本0.4.4 / code400499，包名 `app.datacenter.mobile`。APK 40,820,907 bytes，
-SHA-256 `cffe91114bd5d2c143d4ca6a28f94e69196e23dfd4e23475e505fb83868039e9`。
+版本0.4.5 / code400599，包名 `app.datacenter.mobile`。APK 40,828,560 bytes，
+SHA-256 `2c17fb7d964b8f99b9961a9ca066e0eacdbb5f00984a82f773fb089d47d474e4`。
 原正式证书SHA-256仍为 `fbd33fd5ae30814e2cf9e5ed0bc4746ff18eda8284f68e05815f18497a10e972`。
-APK构建源码提交 `81f21a1d7ba6e2757d73ecf96a9d2bfd1e5709d3`。
+APK构建源码提交 `a0cd506602bd40cb3346def27a97b9ee81eb59b0`。
 
-0.4.4已发布。106上传前曾出现SSH握手和HTTP超时，公网隧道530，恢复后完成发布；
-公网完整APK大小与SHA-256验证通过，0.4.3能识别0.4.4。版本身份、验证和恢复经过见[0.4.4回执](RELEASE_0.4.4_20261203.md)。
+0.4.5免扫码连接已发布，公网完整APK大小与SHA-256验证通过，0.4.4能识别0.4.5，
+0.4.5报告最新。版本身份与多设备验证见[0.4.5回执](RELEASE_0.4.5_20261204.md)。
+0.4.4发布时的短时SSH/隧道故障已恢复，历史记录见[0.4.4回执](RELEASE_0.4.4_20261203.md)。
 
 ## 服务器与域名
 

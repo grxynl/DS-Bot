@@ -9,19 +9,24 @@ DS Bot 的模型、Codex CLI / DSH、群聊、审批、定时任务、通知与�
 [外网下载与更新服务](DISTRIBUTION_20261203.md)：已上线 <https://api.grxynl.com/aiapp/>。
 [106服务器团队、Magpie与私有中转](SERVER_20261203.md)。
 
+[0.4.5免扫码连接与多设备](RELEASE_0.4.5_20261204.md)已发布。新设备可直接粘贴电脑连接密钥，
+自动识别主机与中转地址；多台手机分别保存身份，同时在线，单独移除。
+
 [0.4.4网站入口与返回导航](RELEASE_0.4.4_20261203.md)已发布：项目卡片直接打开网站、保留站点缓存，
 Android返回逐层导航，首页确认退出。发布时的106短时无响应和隧道恢复情况已记录。
 
 ## 使用106服务器团队
 
-1. 从下载页安装0.4.4，或在旧版“我的 → 应用更新”检查升级；无需卸载现有App。
-2. 在106的受保护管理页打开“设置 → 连接 → 手机 → 显示二维码”，手机从
-   “我的 → 添加电脑”扫码。主机名称为 `ai-workbench-106`，当前Bot为“106 助手”。
-   首次配对成功后会保存身份，以后打开App自动重连。
+1. 从下载页安装0.4.5，或在旧版“我的 → 应用更新”检查升级；无需卸载现有App。
+2. 在106的受保护管理页打开“设置 → 连接 → 手机 → 生成连接密钥”，复制并保存手机App密钥。
+   手机从“我的 → 添加电脑”粘贴后连接。换设备或重装后可再次使用同一密钥；
+   手机首次成功后保存独立身份，以后自动重连。原有二维码入口继续可用。
+   主机名称为 `ai-workbench-106`，当前Bot为“106 助手”。
 3. 这支团队的中转是 `wss://api.grxynl.com/aiapp/v1/link`，由二维码携带，不要填下载页地址。
    管理页为 `https://api.grxynl.com/aiapp/console/`，需要DSH的登录会话，匿名返回401。
-4. 浏览器客户端在 <https://api.grxynl.com/aiapp/web/>；从管理页选择“在浏览器中打开”或
-   “复制浏览器链接”配对。手机码与浏览器码用途不同。配对链接属于短期凭据，不要公开。
+4. 浏览器客户端在 <https://api.grxynl.com/aiapp/web/>；使用单独的浏览器密钥，或从管理页
+   “在浏览器中打开”。手机与浏览器密钥用途不同。密钥可重复使用，只显示一次，请私下保存；
+   重置或关闭密钥接入不影响已配对设备。详细规则见[连接密钥](CONNECTION_KEYS.md)。
 5. 当前默认模型为 `group/group`（显示“低价组 · routing group”）。点击聊天顶部Bot名称，
    在“模型”里选择其他模型。菜单从106的Magpie官方目录每5分钟同步，当前有36个模型条目，
    包括DeepSeek、GLM、Kimi、GPT、Claude等；仍经Magpie路由。同步目录不会改掉Bot手动选中的模型。
@@ -123,7 +128,7 @@ Windows Android 需要 JDK21、SDK36、NDK27.1.12297006、CMake3.31.6。
 `scripts/workbench/build-android.ps1` 接收 `-SdkRoot`、`-JavaHome`、`-Keystore`、
 `-PasswordFile`、可选 `-Proxy`，默认构建 arm64。签名引用原 DataCenter 持久密钥，
 不复制或重建密钥。产物位于 `mobile/android/app/build/outputs/apk/release/app-release.apk`。
-包名 `app.datacenter.mobile`，当前版本0.4.4；同签名覆盖安装保留系统应用身份，旧本地档案
+包名 `app.datacenter.mobile`，当前版本0.4.5；同签名覆盖安装保留系统应用身份，旧本地档案
 不自动迁移。正式签名应为 `fbd33fd5ae30814e2cf9e5ed0bc4746ff18eda8284f68e05815f18497a10e972`。
 
 Android 支持上游后台同步、实时保活、UnifiedPush；系统权限和厂商省电策略影响投递。
