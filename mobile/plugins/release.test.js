@@ -3,11 +3,23 @@ const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { test } = require('node:test')
 const { applyArchs, sign } = require('./android-release-signing.js')
-const { patchMainApplication, patchManifest, REQUIRED_PERMISSIONS, KOTLIN_FILES } = require('./android-native.js')
+const { adaptAndroidSource, patchMainApplication, patchManifest, REQUIRED_PERMISSIONS, KOTLIN_FILES } = require('./android-native.js')
 const { versionCode } = require('../app.config.js')
 
 // app/build.gradle as `expo prebuild` of Expo 58 writes it.
-const gradle = readFileSync(join(__dirname, 'fixtures', 'expo-58-app-build.gradle'), 'utf8')
+const gradle = readFileSync(join(__dirname, 'fixtures', 'expo-58-app-build.gradle'), 'utf8').replace(/\r\n/g, '\n')
+
+test('Windows checkout line endings produce the same signing configuration', () => {
+  assert.equal(sign(gradle.replace(/\n/g, '\r\n')), sign(gradle))
+})
+
+test('fork Android sources reference the generated app classes without moving native services', () => {
+  const source = 'package io.github.fei2411.dsbot.system\nimport io.github.fei2411.dsbot.MainActivity\nimport io.github.fei2411.dsbot.R\nimport io.github.fei2411.dsbot.BuildConfig'
+  const result = adaptAndroidSource(source, 'app.datacenter.mobile')
+  assert.ok(result.startsWith('package io.github.fei2411.dsbot.system'))
+  for (const name of ['MainActivity', 'R', 'BuildConfig']) assert.ok(result.includes(`import app.datacenter.mobile.${name}`))
+  assert.throws(() => adaptAndroidSource(source, 'bad/package'), /invalid Android package/)
+})
 
 test('the release build signs with the upload key when the build names one, else with the debug key', () => {
   const signed = sign(gradle)

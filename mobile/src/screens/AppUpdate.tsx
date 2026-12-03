@@ -4,6 +4,7 @@ import { readPrefs, writePrefs } from '../store.ts'
 import { formatMegabytes, LATEST_RELEASE_URL } from '../team/app-update.ts'
 import { saveUpdateMirror, useAppUpdate } from '../team/app-update-store.ts'
 import { t } from '../ui/i18n.ts'
+import { WORKBENCH_UPDATES_ENABLED } from '../workbench/release.ts'
 import { radius, type as typeScale, useTheme } from '../ui/tokens.ts'
 import {
   SettingsBack as Back,
@@ -117,6 +118,10 @@ export function AppUpdate({ navigation }: any) {
   return (
     <Screen>
       <Back title={t('App update')} onBack={() => navigation.goBack()} />
+      {!WORKBENCH_UPDATES_ENABLED ? <View style={{ padding: 24, gap: 12 }}>
+        <Text style={[typeScale.headerTitle, { color: p.ink }]}>AI Workbench · v{update.currentVersion}</Text>
+        <Text style={[typeScale.settingsRow, { color: p.ink2 }]}>当前使用独立安装包更新。专属发布通道启用后，这里会提供更新检查。</Text>
+      </View> :
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <Section label={t('Phone app')}>
           <Row label={t('Current version')} value={`v${update.currentVersion}`} />
@@ -225,7 +230,7 @@ export function AppUpdate({ navigation }: any) {
           ) : null}
           <Row label={t('Open release page')} onPress={openReleasePage} />
         </Section>
-      </ScrollView>
+      </ScrollView>}
     </Screen>
   )
 }

@@ -48,12 +48,14 @@ before(async () => {
         || specifier === '../store.ts'
         || specifier === './app-update.ts'
         || specifier === './app-update-native'
+        || specifier === '../workbench/release.ts'
       ) {
         return { url: `mock:upd:${specifier}`, shortCircuit: true }
       }
       return nextResolve(specifier, context)
     },
     load(url, context, nextLoad) {
+      if (url === 'mock:upd:../workbench/release.ts') return { format: 'module', shortCircuit: true, source: 'export const WORKBENCH_UPDATES_ENABLED = true' }
       if (url === 'mock:upd:react') {
         return { format: 'module', shortCircuit: true, source: `export const useState = (x) => [x, () => {}]; export const useEffect = () => {}` }
       }

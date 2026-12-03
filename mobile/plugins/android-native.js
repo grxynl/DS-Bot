@@ -2,7 +2,7 @@
 // updater with streaming SHA-256 verification and FileProvider handoff, plus
 // native notification channels, Foreground Service, JobScheduler sync, and
 // UnifiedPush v2 connector) without affecting iOS or Web builds.
-const { copyFileSync, mkdirSync } = require('node:fs')
+const { copyFileSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { withAndroidManifest, withDangerousMod, withMainApplication } = require('expo/config-plugins')
 
@@ -159,12 +159,20 @@ function withAndroidNativeFiles(config) {
     mkdirSync(xmlDest, { recursive: true })
     mkdirSync(drawableDest, { recursive: true })
     for (const file of KOTLIN_FILES) {
-      copyFileSync(join(srcDir, file), join(kotlinDest, file))
+      const source = readFileSync(join(srcDir, file), 'utf8')
+      writeFileSync(join(kotlinDest, file), adaptAndroidSource(source, config.android.package))
     }
     copyFileSync(join(srcDir, 'dsbot_update_paths.xml'), join(xmlDest, 'dsbot_update_paths.xml'))
     copyFileSync(join(srcDir, 'ic_dsbot_notification.xml'), join(drawableDest, 'ic_dsbot_notification.xml'))
     return mod
   }])
+}
+
+// Native service classes keep their upstream namespace; app-owned generated
+// classes belong to this fork's application namespace.
+function adaptAndroidSource(source, appPackage) {
+  if (!/^[a-zA-Z]\w*(?:\.[a-zA-Z]\w*)+$/.test(appPackage ?? '')) throw new Error('android-native: invalid Android package')
+  return source.replace(/import io\.github\.fei2411\.dsbot\.(MainActivity|BuildConfig|R)\b/g, `import ${appPackage}.$1`)
 }
 
 module.exports = (config) => {
@@ -184,3 +192,4 @@ module.exports.patchMainApplication = patchMainApplication
 module.exports.patchManifest = patchManifest
 module.exports.REQUIRED_PERMISSIONS = REQUIRED_PERMISSIONS
 module.exports.KOTLIN_FILES = KOTLIN_FILES
+module.exports.adaptAndroidSource = adaptAndroidSource

@@ -1,7 +1,7 @@
-// The phone app ships with DS Bot and carries its version. Android installs an update
+// The fork has its own version, independent of the pinned DS Bot host. Android installs an update
 // only over a lower versionCode, so the code grows with the version, and a pre-release
 // (0.4.0-rc.1) stays below its release (0.4.0).
-const { version } = require('../ds-bot/package.json')
+const version = '0.4.0'
 
 function versionCode(text) {
   const match = /^(\d+)\.(\d+)\.(\d+)(?:-[a-z]+\.(\d+))?$/.exec(text)

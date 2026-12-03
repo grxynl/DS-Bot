@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AppState, Platform } from 'react-native'
 import { readPrefs, writePrefs } from '../store.ts'
 import { currentAppVersion } from './app-version.ts'
+import { WORKBENCH_UPDATES_ENABLED } from '../workbench/release.ts'
 import {
   AUTO_CHECK_INTERVAL_MS,
   checkAndroidUpdate,
@@ -57,7 +58,7 @@ interface PersistedUpdateSnapshot {
 }
 
 let state: AppUpdateState = {
-  supported: Platform.OS === 'android' && isAndroidUpdaterAvailable(),
+  supported: WORKBENCH_UPDATES_ENABLED && Platform.OS === 'android' && isAndroidUpdaterAvailable(),
   currentVersion: currentAppVersion(),
   phase: 'idle',
   release: null,
@@ -91,7 +92,7 @@ export function resetAppUpdateStoreForTest(overrides: Partial<AppUpdateState> = 
   activeCheckGen = 0
   downloadGen = 0
   state = {
-    supported: Platform.OS === 'android' && isAndroidUpdaterAvailable(),
+    supported: WORKBENCH_UPDATES_ENABLED && Platform.OS === 'android' && isAndroidUpdaterAvailable(),
     currentVersion: currentAppVersion(),
     phase: 'idle',
     release: null,

@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "DS Bot",
-    "slug": "dsbot",
+    "name": "AI Workbench",
+    "slug": "ai-workbench",
     "web": {
       "bundler": "metro",
       "output": "single",
-      "name": "DS Bot",
-      "shortName": "DS Bot",
+      "name": "AI Workbench",
+      "shortName": "Workbench",
       "themeColor": "#fcfcfc",
       "favicon": "./assets/icon.png"
     },
@@ -16,7 +16,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "io.github.fei2411.dsbot",
+      "bundleIdentifier": "app.aiworkbench.mobile",
       "infoPlist": {
         "CFBundleLocalizations": ["en", "zh-Hans"],
         "ITSAppUsesNonExemptEncryption": false
@@ -30,18 +30,18 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "io.github.fei2411.dsbot",
+      "package": "app.datacenter.mobile",
       "permissions": [
         "android.permission.POST_NOTIFICATIONS"
       ]
     },
-    "scheme": "dsbot",
+    "scheme": ["dsbot", "aiworkbench"],
     "plugins": [
       "expo-secure-store",
       [
         "expo-camera",
         {
-          "cameraPermission": "DS Bot uses the camera to scan the pairing code that your computer shows.",
+          "cameraPermission": "AI Workbench uses the camera to scan the pairing code that your computer shows.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
