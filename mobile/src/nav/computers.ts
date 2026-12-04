@@ -9,7 +9,9 @@ export interface ComputerActions {
   switchTo: (hostDeviceId: string) => void
   /** Re-read the saved list after it changed elsewhere. */
   reload: () => void
+  sync: () => Promise<void>
+  logout: () => Promise<void>
 }
 
 const noop = () => {}
-export const ComputersCtx = createContext<ComputerActions>({ add: noop, switchTo: noop, reload: noop })
+export const ComputersCtx = createContext<ComputerActions>({ add: noop, switchTo: noop, reload: noop, sync: async () => {}, logout: async () => {} })

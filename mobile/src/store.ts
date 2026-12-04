@@ -8,7 +8,7 @@ export interface PhoneIdentity extends DeviceIdentity {
 export interface StoredComputer extends SavedComputer { addedAt: number }
 interface ComputerList { activeId: string | null; computers: StoredComputer[] }
 
-export type SavedComputer = Omit<PairingOffer, 'code'> & { alias?: string }
+export type SavedComputer = Omit<PairingOffer, 'code'> & { alias?: string; managed?: boolean }
 
 const IDENTITY = 'dsbot.identity'
 const COMPUTER = 'dsbot.computer'
@@ -84,6 +84,19 @@ export async function setActiveComputer(hostDeviceId: string): Promise<void> {
   const list = await listComputers()
   if (!list.computers.some(item => item.hostDeviceId === hostDeviceId)) throw new Error('设备尚未配对')
   list.activeId = hostDeviceId
+  await SecureStore.setItemAsync(COMPUTERS, JSON.stringify(list), LOCAL)
+}
+
+/** 同步 App 目录，保留备注、手动连接和仍然有效的当前选择；不保存接入密钥。 */
+export async function mergeAppComputers(devices: SavedComputer[]): Promise<void> {
+  const list = await listComputers()
+  const managed = devices.map(item => {
+    const old = list.computers.find(value => value.hostDeviceId === item.hostDeviceId)
+    return { server: item.server, hostDeviceId: item.hostDeviceId, hostKey: item.hostKey, name: item.name,
+      ...(item.device ? { device: item.device } : {}), managed: true, alias: old?.alias, addedAt: old?.addedAt ?? Date.now() }
+  })
+  list.computers = [...managed, ...list.computers.filter(item => !item.managed && !devices.some(value => value.hostDeviceId === item.hostDeviceId))]
+  if (!list.computers.some(item => item.hostDeviceId === list.activeId)) list.activeId = list.computers[0]?.hostDeviceId ?? null
   await SecureStore.setItemAsync(COMPUTERS, JSON.stringify(list), LOCAL)
 }
 

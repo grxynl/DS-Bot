@@ -26,6 +26,7 @@ import { palette, ThemeContext, useTheme } from './src/ui/tokens.ts'
 import { Pair } from './src/screens/Pair.tsx'
 import ShellB, { UnpairedShell } from './src/nav/ShellB.tsx'
 import { BrowserSession } from './src/team/BrowserSession'
+import { logoutApp, readAppSession, syncAppDevices } from './src/workbench/app-access.ts'
 
 // Colors follow the computer's prefs plus the phone's light/dark mode. The
 // local appearance pref overrides the system scheme.
@@ -184,6 +185,13 @@ function Boot({ lang }: { lang?: string }) {
           if (!handledHost || !parseOpenChatUrl(initialUrl)?.hostId) {
             const saved = await loadComputer()
             if (active) setComputer(saved ?? null)
+            // 先打开已保存电脑；目录同步失败不拖慢启动，也不覆盖用户已切换的设备。
+            void readAppSession().then(async session => {
+              if (!session) return
+              await syncAppDevices(identityMeta.identity)
+              const next = await loadComputer()
+              if (active) setComputer(current => current?.hostDeviceId === saved?.hostDeviceId ? next ?? null : current)
+            }).catch(() => {})
           }
         })
         .catch(failure => { if (active) setBootError(errorText(failure)) })
@@ -231,7 +239,16 @@ function Boot({ lang }: { lang?: string }) {
     add: () => setAdding(true),
     switchTo: id => void setActiveComputer(id).then(loadComputer).then(next => setComputer(next ?? null)),
     reload: () => void loadComputer().then(next => setComputer(next ?? null)),
-  }), [])
+    sync: async () => {
+      if (!identity || !await readAppSession()) { setAdding(true); return }
+      await syncAppDevices(identity)
+      setComputer(await loadComputer() ?? null)
+    },
+    logout: async () => {
+      if (!identity) return
+      try { await logoutApp(identity) } finally { setComputer(await loadComputer() ?? null) }
+    },
+  }), [identity])
   const paired = useCallback((next: SavedComputer) => { setAdding(false); setOffer(null); setComputer(next) }, [])
   const clearOpenLink = useCallback(() => setOpenLink(null), [])
 

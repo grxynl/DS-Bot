@@ -4,6 +4,7 @@ import { RelayTransport, RpcClient, SecureTransport } from '../../link/src/index
 import type { PhoneIdentity, SavedComputer } from './store.ts'
 import type { ConnectorsView } from './team/connectors.ts'
 import type { LearningProposal } from './screens/chat/learning.ts'
+import { appConnectionOffer } from './workbench/app-access.ts'
 
 type BotResult<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
 
@@ -222,6 +223,14 @@ export interface MailRequest {
 
 /** Opens the encrypted link to the computer. The pairing code goes only with the first connection. */
 export async function openLink(computer: SavedComputer, identity: PhoneIdentity, pairingCode?: string): Promise<RpcClient> {
+  try { return await connectLink(computer, identity, pairingCode) } catch (error) {
+    if (!computer.managed || pairingCode !== undefined || (error as { code?: string }).code !== 'NOT_PAIRED') throw error
+    const offer = await appConnectionOffer(computer, identity)
+    return connectLink(computer, identity, offer.code)
+  }
+}
+
+async function connectLink(computer: SavedComputer, identity: PhoneIdentity, pairingCode?: string): Promise<RpcClient> {
   let validServer = false
   try {
     const parsed = new URL(computer.server)

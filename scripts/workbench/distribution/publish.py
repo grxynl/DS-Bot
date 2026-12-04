@@ -85,7 +85,7 @@ def landing(manifest: dict) -> str:
 <a class="download" href="{url}">下载 Android 安装包 <span>↓</span></a>
 <div class="meta">v{version} · {size:.1f} MB · Android 7+ · arm64</div>
 <section class="features"><article><span class="num">01 / CONVERSATION</span><strong>对话与协作</strong><p>连接电脑上的 Bot 团队，随时查看进度、回复问题、处理审批。</p></article><article><span class="num">02 / PROJECTS</span><strong>项目与自检</strong><p>按项目配置数据入口和 AI 会话，手动巡检或安排每日任务。</p></article><article><span class="num">03 / UPDATES</span><strong>持续更新</strong><p>App 自动检查新版本。进入“我的 → 应用更新”，下载并确认安装。</p></article></section>
-<details><summary>安装与校验</summary><p>首次安装请按 Android 提示允许此来源安装。旧版用户使用同签名包覆盖安装；账号和项目入口请在新 App 中配置。若应用商店之外的安装被企业策略限制，请联系设备管理员。</p><p>APK SHA-256：<br><code>{digest}</code></p><a href="/aiapp/releases/{version}/SHA256SUMS.txt">下载校验文件</a> · <a href="/aiapp/latest-android.json">版本清单</a><p>AI 执行和定时任务需要电脑端运行并完成配对；通知送达取决于系统权限与后台设置。</p></details>
+<details><summary>安装、登录与校验</summary><p>首次安装请按 Android 提示允许此来源安装。旧版用户使用同签名包覆盖安装。打开“我的 → App 密钥登录”，输入 App 密钥，自动同步电脑与 AI 团队；换设备或重装后使用同一个密钥即可。</p><p>APK SHA-256：<br><code>{digest}</code></p><a href="/aiapp/releases/{version}/SHA256SUMS.txt">下载校验文件</a> · <a href="/aiapp/latest-android.json">版本清单</a><p>AI 执行和定时任务需要对应电脑在线；通知送达取决于系统权限与后台设置。</p></details>
 <footer>AI Workbench · Based on DS Bot / Apache-2.0 · grxynl.com</footer></main></body></html>'''
 
 

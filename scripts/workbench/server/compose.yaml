@@ -1,4 +1,27 @@
 services:
+  access:
+    image: ai-workbench-runtime:0.4.5-dsh0.2.2rc5
+    container_name: ai-workbench-access
+    entrypoint: [node, /opt/app-access/integrations/app-access/server.mjs]
+    user: "1000:1000"
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 32
+    volumes:
+      - /home/grx/deploy/ai-workbench/access-code:/opt/app-access:ro
+      - /home/grx/deploy/ai-workbench/access-data:/access
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:18886/healthz').then(r=>r.json()).then(s=>process.exit(s.configured?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
   team:
     image: ai-workbench-runtime:0.4.5-dsh0.2.2rc5
     container_name: ai-workbench-team

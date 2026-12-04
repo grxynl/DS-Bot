@@ -4,7 +4,9 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { parsePhonePairingInput, parseWebPairingInput } from '../team/pair-input.ts'
 import { openLink } from '../connection.ts'
-import { addComputer, type PhoneIdentity, type SavedComputer } from '../store.ts'
+import { addComputer, loadComputer, setActiveComputer, type PhoneIdentity, type SavedComputer } from '../store.ts'
+import { loginApp } from '../workbench/app-access.ts'
+import { phoneName } from '../phone-name.ts'
 import { errorText } from '../team/link.ts'
 import { t } from '../ui/i18n.ts'
 import { radius, type as typeScale, useTheme } from '../ui/tokens.ts'
@@ -14,12 +16,30 @@ export function Pair({ identity, offer, onPaired, onCancel }: { identity: PhoneI
   const { p } = useTheme()
   const insets = useSafeAreaInsets()
   const [link, setLink] = useState('')
+  const [password, setPassword] = useState('')
+  const [manual, setManual] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
   const busyRef = useRef(false)
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+
+  const login = async () => {
+    if (busyRef.current || !password) return
+    busyRef.current = true; setBusy(true); setError(null)
+    const secret = password
+    setPassword('')
+    try {
+      const devices = await loginApp(secret, identity, Platform.OS === 'web' ? 'browser' : 'phone', phoneName(Platform.OS, Platform.constants as Parameters<typeof phoneName>[1]))
+      if (!devices.length) throw new Error('登录成功，设备目录暂时为空，请稍后重试')
+      const current = await loadComputer()
+      const selected = devices.find(item => item.hostDeviceId === current?.hostDeviceId) ?? devices[0]
+      await setActiveComputer(selected.hostDeviceId)
+      if (mounted.current) onPaired(selected)
+    } catch (failure) { if (mounted.current) setError(errorText(failure)) }
+    finally { busyRef.current = false; if (mounted.current) setBusy(false) }
+  }
 
   const pair = useCallback(async (uri: string) => {
     if (busyRef.current) return
@@ -48,9 +68,16 @@ export function Pair({ identity, offer, onPaired, onCancel }: { identity: PhoneI
     <AppBackProvider onBack={() => { onCancel?.(); return true }}>
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: p.main }}>
       <ScrollView contentContainerStyle={[styles.center, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-        <Text style={[typeScale.largeTitle, { color: p.ink, textAlign: 'center' }]}>{t('Connect a computer')}</Text>
-        <Text style={[typeScale.settingsRow, { color: p.ink2, marginTop: 12, textAlign: 'center' }]}>{t('Paste your computer connection key. It includes the address, so you do not need to scan a code on each device.')}</Text>
-        <Text style={[typeScale.small, { color: p.ink2, marginTop: 10, textAlign: 'center' }]}>{Platform.OS === 'web' ? t('Use the browser key from Settings → Connection → Phone on the computer.') : t('Use the phone app key from Settings → Connection → Phone on the computer. This is not your model API key.')}</Text>
+        <Text style={[typeScale.largeTitle, { color: p.ink, textAlign: 'center' }]}>登录 AI Workbench</Text>
+        <Text style={[typeScale.settingsRow, { color: p.ink2, marginTop: 12, textAlign: 'center' }]}>只需一个 App 密钥，自动找回你的电脑与 AI 团队。</Text>
+        <View style={[styles.pairRow, { maxWidth: 520, alignSelf: 'center', width: '100%' }]}>
+          <TextInput value={password} onChangeText={setPassword} placeholder="输入 App 密钥" placeholderTextColor={p.ink3} accessibilityLabel="App 密钥" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" editable={!busy} returnKeyType="go" onSubmitEditing={() => void login()} style={[styles.input, { color: p.ink, backgroundColor: p.hover }]} />
+          <Pressable accessibilityRole="button" disabled={busy || !password} onPress={() => void login()} style={[styles.button, { backgroundColor: p.accent, opacity: busy || !password ? 0.35 : 1 }]}><Text style={[typeScale.settingsRow, { color: p.accentInk, fontWeight: '600' }]}>登录</Text></Pressable>
+        </View>
+        <Text style={[typeScale.small, { color: p.ink2, marginTop: 16, textAlign: 'center' }]}>登录后自动同步设备。换手机或重装后，使用同一个 App 密钥即可。</Text>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => setManual(value => !value)} style={{ marginTop: 16, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: p.ink2 }}>{manual ? '收起其他连接方式' : '其他连接方式'}</Text></Pressable>
+        {manual ? <>
+        <Text style={[typeScale.small, { color: p.ink2, marginTop: 10, textAlign: 'center' }]}>连接目录之外的电脑，可使用该电脑的连接密钥或二维码。</Text>
         <View style={styles.pairRow}>
           <TextInput value={link} onChangeText={setLink} placeholder="awb1.… / dsbot://pair?…" placeholderTextColor={p.ink3} autoCapitalize="none" autoCorrect={false} secureTextEntry autoComplete="off" editable={!busy}
             returnKeyType="go" onSubmitEditing={() => { if (link.trim() !== '') void pair(link) }}
@@ -60,13 +87,13 @@ export function Pair({ identity, offer, onPaired, onCancel }: { identity: PhoneI
             <Text style={[typeScale.settingsRow, { color: p.accentInk, fontWeight: '600' }]}>{t('Connect')}</Text>
           </Pressable>
         </View>
-        {busy ? <ActivityIndicator style={{ marginTop: 20 }} color={p.accent} /> : null}
-        {error ? <Text style={[typeScale.settingsRow, { color: p.danger, marginTop: 12, textAlign: 'center' }]} accessibilityRole="alert">{error}</Text> : null}
-        <Text style={[typeScale.small, { color: p.ink2, marginTop: 16, textAlign: 'center' }]}>{t('Your other devices stay connected. You can switch computers in device management.')}</Text>
         {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => setScanning(value => !value)} style={{ marginTop: 16, minHeight: 44, justifyContent: 'center' }}>
           <Text style={[typeScale.settingsRow, { color: p.accent }]}>{scanning ? t('Hide scanner') : t('Scan a QR code instead')}</Text>
         </Pressable> : null}
         {scanning ? <PairCamera busy={busy} onScan={uri => void pair(uri)} /> : null}
+        </> : null}
+        {busy ? <ActivityIndicator style={{ marginTop: 20 }} color={p.accent} /> : null}
+        {error ? <Text style={[typeScale.settingsRow, { color: p.danger, marginTop: 12, textAlign: 'center' }]} accessibilityRole="alert">{error}</Text> : null}
         {onCancel !== undefined ? (
           <Pressable accessibilityRole="button" onPress={onCancel} hitSlop={8} style={{ marginTop: 20, minHeight: 44, justifyContent: 'center' }}>
             <Text style={[typeScale.settingsRow, { color: p.ink2 }]}>{t('Cancel')}</Text>

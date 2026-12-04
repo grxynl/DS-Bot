@@ -1156,6 +1156,7 @@ export function Computers({ navigation }: any) {
   const [prints, setPrints] = useState<Record<string, string>>({})
   const [aliases, setAliases] = useState<Record<string, string>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [syncing, setSyncing] = useState(false)
   useEffect(() => {
     void listComputers().then(({ computers }) => {
       setList(computers)
@@ -1170,6 +1171,19 @@ export function Computers({ navigation }: any) {
       <BackRow title={t('Computers')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         {saveError ? <Text accessibilityRole="alert" style={{ padding: 16, color: p.danger }}>{saveError}</Text> : null}
+        <Section label="App 设备目录">
+          <Row label={syncing ? '正在同步…' : '同步我的设备'} disabled={syncing} onPress={() => {
+            setSyncing(true); setSaveError(null)
+            void actions.sync().then(async () => {
+              const next = (await listComputers()).computers
+              setList(next); setAliases(Object.fromEntries(next.map(item => [item.hostDeviceId, item.alias || item.name])))
+            }).catch(failure => setSaveError(String(failure.message || '设备同步失败'))).finally(() => setSyncing(false))
+          }} />
+          <Row label="使用 App 密钥登录" onPress={actions.add} />
+          <Row label="退出当前 App 登录" onPress={() => confirmDanger('退出当前 App 登录？已连接的其他手机不受影响。', '退出', () => {
+            void actions.logout().then(async () => setList((await listComputers()).computers)).catch(() => setSaveError('本机已退出，服务器会话注销未确认，请检查网络'))
+          })} />
+        </Section>
         <Section label={t('Computers')}>
           {list.map(item => {
             const active = item.hostDeviceId === computer?.hostDeviceId
@@ -1187,13 +1201,13 @@ export function Computers({ navigation }: any) {
                     <Text style={[typeScale.settingsRow, { color: p.accent }]}>{t('Switch')}</Text>
                   </Pressable>
                 )}
-                <Pressable accessibilityRole="button" onPress={() => forget(item.hostDeviceId, item.name || item.server)} hitSlop={8} style={{ minWidth: 44, alignItems: 'flex-end' }}>
+                {item.managed ? null : <Pressable accessibilityRole="button" onPress={() => forget(item.hostDeviceId, item.name || item.server)} hitSlop={8} style={{ minWidth: 44, alignItems: 'flex-end' }}>
                   <Text style={[typeScale.settingsRow, { color: p.ink3 }]}>{t('Forget')}</Text>
-                </Pressable>
+                </Pressable>}
               </View>
             )
           })}
-          <Row label={t('Add a computer')} onPress={actions.add} />
+          <Row label="登录 / 连接其他电脑" onPress={actions.add} />
         </Section>
       </ScrollView>
     </Screen>

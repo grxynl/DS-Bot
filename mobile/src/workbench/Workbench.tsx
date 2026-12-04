@@ -953,7 +953,7 @@ function MineScreen({ unpaired, onConnect, onOpenScreen }: WorkbenchScreenProps)
           <MineRow label="当前电脑" value={deviceLabel(computer)} onPress={() => unpaired ? onConnect() : onOpenScreen('Computers')} />
           <MineRow label="链接状态" value={unpaired ? '需连接电脑' : online ? '已连接' : '离线'} onPress={() => unpaired ? onConnect() : onOpenScreen('Computers')} />
           <MineRow label="设备管理 / 切换" onPress={() => unpaired ? computers.add() : onOpenScreen('Computers')} />
-          <MineRow label="添加电脑" onPress={computers.add} />
+          <MineRow label="App 密钥登录" onPress={computers.add} />
         </MineSection>
         <MineSection title="团队">
           <MineRow label="会话与归档" onPress={() => open('Conversations')} />

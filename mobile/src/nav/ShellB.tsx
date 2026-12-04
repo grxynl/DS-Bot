@@ -442,9 +442,9 @@ function UnpairedChat({ onConnect, onBrowse }: { onConnect: () => void; onBrowse
   return (
     <View style={{ flex: 1, backgroundColor: p.main, paddingTop: insets.top + 28, paddingHorizontal: 24, justifyContent: 'center', gap: 14 }}>
       <Text style={{ color: p.ink, fontSize: 28, lineHeight: 34, fontWeight: '600' }}>AI Workbench</Text>
-      <Text style={{ color: p.ink2, fontSize: 15, lineHeight: 22 }}>先把项目入口放在手边。连接电脑后，才能读取团队对话、发送巡检或创建主机侧定时任务。</Text>
+      <Text style={{ color: p.ink2, fontSize: 15, lineHeight: 22 }}>使用 App 密钥登录，自动同步你的电脑，查看 AI 团队对话、发送巡检或管理定时任务。</Text>
       <Pressable accessibilityRole="button" onPress={onConnect} style={[styles.unpairedAction, { backgroundColor: p.accent }]}>
-        <Text style={{ color: p.accentInk, fontSize: 15, fontWeight: '600' }}>连接电脑</Text>
+        <Text style={{ color: p.accentInk, fontSize: 15, fontWeight: '600' }}>App 密钥登录</Text>
       </Pressable>
       <Pressable accessibilityRole="button" onPress={onBrowse} style={[styles.unpairedAction, { backgroundColor: p.hover }]}>
         <Text style={{ color: p.ink, fontSize: 15 }}>先浏览项目</Text>
