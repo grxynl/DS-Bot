@@ -27,5 +27,5 @@ App输入统一密钥后获取目录，优先选择106；本机即使离线也�
   `store.ts`增加托管标识和批量同步，`connection.ts`在未配对时自动获取匹配身份的offer。
 - [x] `Pair.tsx`默认App登录，`App.tsx`启动同步，`manage.tsx`与`Workbench.tsx`提供同步/登录入口。
 - [x] 106部署独立服务和网关路径；通过已有受保护API登记106及本机，不修改DSH内部实现。
-- [ ] 定向测试、移动端typecheck/Web构建、签名0.4.6 APK、公网两个新身份登录和加密RPC验证；
+- [x] 定向测试、移动端typecheck/Web构建、签名0.4.6 APK、公网两个新身份登录和加密RPC验证；
   发布更新、保留原设备/模型/任务、提交Fork及交付说明。
