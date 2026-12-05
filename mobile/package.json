@@ -43,7 +43,7 @@
   },
   "scripts": {
     "web": "expo start --web",
-    "export:web": "expo export -p web",
+    "export:web": "expo export -p web --clear",
     "start": "expo start",
     "ios": "expo run:ios",
     "android": "expo run:android",

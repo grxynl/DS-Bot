@@ -9,6 +9,9 @@ DS Bot 的模型、Codex CLI / DSH、群聊、审批、定时任务、通知与�
 [外网下载与更新服务](DISTRIBUTION_20261203.md)：已上线 <https://api.grxynl.com/aiapp/>。
 [106服务器团队、Magpie与私有中转](SERVER_20261203.md)。
 
+[0.4.7 Bot执行器、工作区、记忆与归档](RELEASE_0.4.7_20261205.md)已发布到106和App下载渠道：
+执行器可选DSH / Codex CLI，Codex模型同步Magpie目录；工作区和权限提供选择入口，
+记忆显示来源与共享范围，新版删除的Bot历史可在设备级归档中查看。
 [0.4.6 App统一登录](RELEASE_0.4.6_20261204.md)取代默认逐台电脑取密钥流程：输入一个 App 密钥，
 自动同步106和Windows设备，支持重装及多手机独立会话。
 [0.4.5免扫码连接与多设备](RELEASE_0.4.5_20261204.md)保留为“其他连接方式”。新设备可直接粘贴电脑连接密钥，
@@ -19,7 +22,7 @@ Android返回逐层导航，首页确认退出。发布时的106短时无响应�
 
 ## 使用106服务器团队
 
-1. 从下载页安装0.4.6，或在旧版“我的 → 应用更新”检查升级；无需卸载现有App。
+1. 从下载页安装0.4.7，或在旧版“我的 → 应用更新”检查升级；无需卸载现有App。
 2. 打开“我的 → App 密钥登录”，输入统一密钥，自动同步106和Windows本机。
    换设备或重装后使用同一 App 密钥。每台手机保存独立身份，以后自动重连。
    默认进入“106 助手”，在“设备管理 / 切换”选择“Windows 本机”可使用“Windows 助手”。
@@ -28,7 +31,8 @@ Android返回逐层导航，首页确认退出。发布时的106短时无响应�
 4. 浏览器客户端在 <https://api.grxynl.com/aiapp/web/>；使用同一 App 密钥，自动获得浏览器权限。
    目录之外的电脑可用[手动连接密钥](CONNECTION_KEYS.md)，入口位于“其他连接方式”。
 5. 当前默认模型为 `group/group`（显示“低价组 · routing group”）。点击聊天顶部Bot名称，
-   在“模型”里选择其他模型。菜单从106的Magpie官方目录每5分钟同步，数量随目录变化，
+   先在“执行器”选择DSH或Codex CLI，再在“模型”里选择其他模型；Codex的
+   “跟随设备 CLI 配置”使用所选设备自己的默认模型和提供方。菜单从106的Magpie目录每5分钟同步，数量随目录变化，
    包括DeepSeek、GLM、Kimi、GPT、Claude等；仍经Magpie路由。同步目录不会改掉Bot手动选中的模型。
    手机关闭不影响服务器上的任务运行。
    业务只读凭据尚未接入，尚未验收生产巡检报告。已有“StockPro 每日巡检”保持每日22:00、暂停状态。
@@ -47,7 +51,9 @@ Android返回逐层导航，首页确认退出。发布时的106短时无响应�
 - “保存草稿”仅保存当前App的提示词；“重新生成提示词”替换编辑内容；“发送一次”立即提交；
   “创建每日任务”创建日程。已有日程在项目内或“我的 → 全部定时任务”点击“编辑 → 保存任务修改”。
   保存保留任务ID和暂停状态；已开始执行的请求使用原内容，后续投递使用修改后的内容。
-- “我的 → 会话与归档”：归档或恢复Bot/群聊，不会停止定时任务。独立DSH Classic归档仍在电脑端管理。
+- “我的 → 会话与归档”：查看当前设备的全部Bot/群聊，可按Bot筛选；Bot详情入口默认只看该Bot。
+  归档或恢复不会停止定时任务；删除会停止Bot执行，并从0.4.7起登记其历史供只读查看。
+  更早删除的历史和独立DSH Classic归档仍在设备端管理。
 - “我的 → 应用更新”：默认地址为 `https://api.grxynl.com/aiapp`；可恢复默认地址重试。
   下载后需按Android提示确认安装。
 
@@ -117,7 +123,8 @@ env_vars = ["STOCKPRO_READ_TOKEN", "DATACENTER_READ_TOKEN", "DATACENTER_CONSUMER
 
 ## 构建与平台
 
-`mobile`: `npm run typecheck`、`npm test`、`npm run export:web`。
+`mobile`: `npm run typecheck`、`npm test`、`npm run export:web`。Web发布导出会清理Metro缓存，
+避免Expo内嵌版本仍使用旧的`app.config.js`转换结果。
 Web 导出可由 `link` 服务在 `/web/` 托管：设置 `DSBOT_LINK_WEB_DIR` 为 `mobile/dist`
 绝对路径后运行 `npm run server`。开发 Web 使用 `npm run web`。
 106公网导出时设置 `WORKBENCH_WEB_BASE_URL=/aiapp/web`，将导出目录发布到
@@ -127,7 +134,7 @@ Windows Android 需要 JDK21、SDK36、NDK27.1.12297006、CMake3.31.6。
 `scripts/workbench/build-android.ps1` 接收 `-SdkRoot`、`-JavaHome`、`-Keystore`、
 `-PasswordFile`、可选 `-Proxy`，默认构建 arm64。签名引用原 DataCenter 持久密钥，
 不复制或重建密钥。产物位于 `mobile/android/app/build/outputs/apk/release/app-release.apk`。
-包名 `app.datacenter.mobile`，当前版本0.4.5；同签名覆盖安装保留系统应用身份，旧本地档案
+包名 `app.datacenter.mobile`，当前版本0.4.7；同签名覆盖安装保留系统应用身份，旧本地档案
 不自动迁移。正式签名应为 `fbd33fd5ae30814e2cf9e5ed0bc4746ff18eda8284f68e05815f18497a10e972`。
 
 Android 支持上游后台同步、实时保活、UnifiedPush；系统权限和厂商省电策略影响投递。

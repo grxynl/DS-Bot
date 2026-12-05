@@ -23,7 +23,7 @@ services:
       driver: json-file
       options: {max-size: 10m, max-file: "3"}
   team:
-    image: ai-workbench-runtime:0.4.5-dsh0.2.2rc5
+    image: ai-workbench-runtime:0.4.7-dsh0.2.2rc5
     container_name: ai-workbench-team
     hostname: ai-workbench-106
     command: [--public-url, "https://api.grxynl.com/aiapp/console/"]
