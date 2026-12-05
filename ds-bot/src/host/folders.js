@@ -3,7 +3,7 @@
 // folder is fixed when it is made, so a change moves the conversation on to a fresh
 // part (parts.js).
 import { ownChatSessions } from './threads.js'
-import { mkdir, realpath, stat } from 'node:fs/promises'
+import { mkdir, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { unquote } from './text.js'
@@ -273,7 +273,26 @@ export function install(rt) {
       }
       case 'folder-list': {
         const browse = picker()
-        if (browse?.kind !== 'browse') throw new Error('This DeepSeek Harness cannot list folders')
+        // 手机无法打开 Windows 原生选择窗口，用自有插件列目录，仍由 cleanWorkDir 校验保存。
+        if (browse?.kind !== 'browse') {
+          const path = await realpath(resolve(expandHome(typeof body.path === 'string' && body.path.trim() ? body.path.trim() : teamFolder() ?? defaultTeamFolder())))
+          if (await inData(path)) throw new Error('This folder holds protected application data')
+          const rows = await readdir(path, { withFileTypes: true })
+          const entries = []
+          for (const row of rows.sort((a, b) => a.name.localeCompare(b.name))) {
+            if (!row.isDirectory() && !row.isSymbolicLink()) continue
+            const child = join(path, row.name)
+            if (!await isFolder(child) || await inData(await real(child))) continue
+            entries.push({ name: row.name, path: child, hidden: row.name.startsWith('.') })
+            if (entries.length > 500) break
+          }
+          const crumbs = []
+          for (let at = path; ; at = dirname(at)) {
+            crumbs.unshift({ name: basename(at) || at, path: at })
+            if (dirname(at) === at) break
+          }
+          return { path, home: homedir(), crumbs, entries: entries.slice(0, 500), truncated: entries.length > 500 }
+        }
         const listing = await browse.list(typeof body.path === 'string' && body.path !== '' ? body.path : undefined, signal)
         return { path: listing.path, home: listing.home, crumbs: listing.crumbs, entries: listing.entries, truncated: listing.truncated }
       }

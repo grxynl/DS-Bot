@@ -6,6 +6,9 @@ import { useTeam } from '../team/context.tsx'
 import { t } from '../ui/i18n.ts'
 import { CheckIcon, ChevronRightIcon } from '../ui/icons.tsx'
 import { radius, type as typeScale, useTheme } from '../ui/tokens.ts'
+import { confirmDanger } from '../nav/sheet.tsx'
+import { SettingsSelect } from '../workbench/SettingsSelect.tsx'
+import { engineOfModel, engineOptions, modelForEngine, modelsForEngine } from '../workbench/bot-settings.ts'
 
 // The desktop's model menu (ds-bot/src/client/model-menu.js) as a bottom sheet:
 // models grouped by provider, the default one marked, and the thinking-level
@@ -13,6 +16,38 @@ import { radius, type as typeScale, useTheme } from '../ui/tokens.ts'
 
 type Model = NonNullable<TeamState['models']>[number] & { provider?: string; providerName?: string; reasoning?: Reasoning }
 interface Reasoning { efforts?: { id: string; name: string }[]; defaultEffort?: string }
+
+/** 只读取当前执行器的模型，异步响应不能覆盖切换设备后的列表。 */
+function useEngineModels(engine: string) {
+  const { call, computer, team, refresh } = useTeam()
+  const scope = `${computer?.hostDeviceId}:${engine}`
+  const [extra, setExtra] = useState<{ scope: string; models: Model[] } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    let live = true
+    setExtra(null); setError(null); setLoading(engine !== 'dsh')
+    if (engine !== 'dsh') void call('local-agent-models', { route: engine }).then(value => {
+      if (!live) return
+      const models = value as { id: string; name: string; reasoning?: Reasoning }[]
+      const providerName = engineOptions(team?.models ?? []).find(option => option.value === engine)?.label ?? engine
+      setExtra({ scope, models: models.map(model => ({ ...model, ref: `${engine}/${model.id}`, provider: engine, providerName })) })
+      refresh?.()
+    }).catch(e => { if (live) setError(String(e?.message ?? e)) }).finally(() => { if (live) setLoading(false) })
+    return () => { live = false }
+  }, [engine, call, computer?.hostDeviceId, retry])
+  const models = new Map(modelsForEngine((team?.models ?? []) as Model[], engine).map(model => [model.ref, model]))
+  for (const model of extra?.scope === scope ? extra.models : []) models.set(model.ref, model)
+  return { models: [...models.values()].map(model => ({ ...model, name: model.ref === `${engine}/default` ? '跟随设备 CLI 配置' : model.name })), loading, error, retry: () => setRetry(value => value + 1) }
+}
+
+function EngineStatus({ listing }: { listing: ReturnType<typeof useEngineModels> }) {
+  const { p } = useTheme()
+  if (listing.loading) return <Text style={{ color: p.ink3, padding: 12 }}>正在读取执行器模型…</Text>
+  if (!listing.error) return null
+  return <Pressable accessibilityRole="button" onPress={listing.retry} style={{ padding: 12 }}><Text style={{ color: p.danger }}>模型读取失败：{listing.error} · 点击重试</Text></Pressable>
+}
 
 export function groupModels(models: Model[]): [string, Model[]][] {
   const groups = new Map<string, Model[]>()
@@ -170,10 +205,16 @@ export function ModelPicker({ current, onPick }: { current?: string; onPick: (re
   const { team } = useTeam()
   const [open, setOpen] = useState(false)
   const insets = useSafeAreaInsets()
-  const models = (team?.models ?? []) as Model[]
+  const engine = engineOfModel(current)
+  const listing = useEngineModels(engine)
+  const models = listing.models
   const model = models.find(item => item.ref === current)
   return (
     <>
+      <Text style={[typeScale.caption, { color: p.ink3, marginBottom: 6 }]}>执行器</Text>
+      <SettingsSelect label="执行器" value={engine} options={engineOptions(team?.models ?? [])} onPick={next => { const ref = modelForEngine(team?.models ?? [], next, team?.defaultModel); if (ref) onPick(ref) }} />
+      <Text style={[typeScale.caption, { color: p.ink3, marginVertical: 8 }]}>模型</Text>
+      <EngineStatus listing={listing} />
       <Pressable accessibilityRole="button" accessibilityLabel={t('Model')} onPress={() => setOpen(true)}
         style={[styles.trigger, { backgroundColor: p.card, borderColor: p.line }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -196,19 +237,31 @@ export function ModelPicker({ current, onPick }: { current?: string; onPick: (re
 // The trigger shows the model name over its provider and thinking level, as on the desktop.
 export function ModelMenu({ bot, onManage }: { bot: Bot; onManage: () => void }) {
   const { p } = useTheme()
-  const { team, call } = useTeam()
+  const { team, call, refresh, online } = useTeam()
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const insets = useSafeAreaInsets()
-  const models = (team?.models ?? []) as Model[]
+  const engine = engineOfModel(bot.model ?? bot.appliedModel)
+  const listing = useEngineModels(engine)
+  const models = listing.models
+  const [saving, setSaving] = useState(false)
   const model = modelOf(bot, models)
   const reasoning = useReasoning(model?.ref, models)
   const level = effortLabel(reasoning, bot.effort)
   const save = (patch: Record<string, unknown>) => {
-    call('update-bot', { id: bot.id, ...patch }).then(() => setError(null), (failure: Error) => setError(failure?.message ?? String(failure)))
+    setSaving(true)
+    call('update-bot', { id: bot.id, ...patch }).then(() => { setError(null); refresh?.() }, (failure: Error) => setError(failure?.message ?? String(failure))).finally(() => setSaving(false))
   }
   return (
     <>
+      <Text style={[typeScale.caption, { color: p.ink3, marginBottom: 6 }]}>执行器</Text>
+      <SettingsSelect label="执行器" value={engine} disabled={saving || !online} options={engineOptions(team?.models ?? [])} onPick={next => {
+        const ref = modelForEngine(team?.models ?? [], next, team?.defaultModel)
+        if (!ref) { setError('当前设备没有可用的执行器模型'); return }
+        confirmDanger('切换执行器？', '切换', () => save({ model: ref, effort: null, changeEngine: true }), `${bot.name} 的私聊和群聊会开始新的上下文段，已有消息、记忆与指令会保留。CLI 使用所选设备自己的模型配置、工具和登录状态。`)
+      }} />
+      <Text style={[typeScale.caption, { color: p.ink3, marginVertical: 8 }]}>模型{engine === 'dsh' ? ' · DSH 模型服务' : ' · 设备 CLI 配置'}</Text>
+      <EngineStatus listing={listing} />
       <Pressable accessibilityRole="button" accessibilityLabel={t('Model')} onPress={() => setOpen(true)}
         style={[styles.trigger, { backgroundColor: p.card, borderColor: p.line }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -223,7 +276,7 @@ export function ModelMenu({ bot, onManage }: { bot: Bot; onManage: () => void })
         <Pressable style={styles.scrim} onPress={() => setOpen(false)} accessibilityLabel={t('Close')} />
         <View style={[styles.sheet, { backgroundColor: p.card, paddingBottom: insets.bottom + 8 }]}>
           <View style={[styles.grab, { backgroundColor: p.line }]} />
-          <ModelGroups models={models} current={model?.ref} fallback={team?.defaultModel} onPick={ref => { if (ref !== bot.model) save({ model: ref }) }} />
+          <ModelGroups models={models} current={model?.ref} fallback={team?.defaultModel} onPick={ref => { if (!saving && ref !== bot.model) save({ model: ref }); setOpen(false) }} />
           {model && (reasoning?.efforts?.length ?? 0) > 0 ? (
             <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.line, marginTop: 6 }}>
               <EffortBar reasoning={reasoning} current={reasoning?.efforts?.some(e => e.id === bot.effort) ? bot.effort : undefined} onPick={effort => save({ effort: effort ?? null })} />

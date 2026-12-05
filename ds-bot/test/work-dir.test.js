@@ -465,6 +465,21 @@ test('the folder menu browses through the DSH folder picker', async (t) => {
 })
 
 // A path under no temporary folder of these tests, so nothing is there.
+test('phones can browse host directories when the host only has a native chooser', async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'dsb-mobile-folder-'))
+  t.after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }))
+  mkdirSync(join(folder, 'project'))
+  writeFileSync(join(folder, 'file.txt'), 'not a directory')
+  const { call, stop } = await start({ services: { directoryPicker: { capability: () => ({ kind: 'native' }) } } })
+  t.after(stop)
+  const result = await call('folder-list', { path: folder })
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.value.entries.map(entry => entry.name), ['project'])
+  assert.equal(result.value.crumbs.at(-1).path, result.value.path)
+  const data = (await call('folders', {})).value.data
+  assert.equal((await call('folder-list', { path: data })).ok, false)
+})
+
 function rootless() {
   return join(tmpdir(), `ds-bot-work-dir-none-${process.pid}`)
 }

@@ -7,6 +7,7 @@
 // Endpoints that act on the team and may be called by a paired phone. Browsers are
 // narrower still: BROWSER_ALLOWED in browser-endpoints.js must be a subset of these.
 export const TEAM_ENDPOINTS = new Set([
+  'conversation-archives', 'conversation-archive-read',
   'abandon-work', 'add-agent', 'agent-adopt', 'agent-archive',
   'agent-chat', 'agent-rename', 'agent-session', 'answer-question',
   'approval-answer', 'avatar', 'avatar-delete', 'avatar-import',

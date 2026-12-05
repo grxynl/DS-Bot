@@ -4,6 +4,7 @@
 // management, secret vault controls, provider mutation/probing, and any future
 // host endpoint — is refused fail-closed on both the host and the web client.
 export const BROWSER_ALLOWED = new Set([
+  'conversation-archives', 'conversation-archive-read', 'local-agent-models',
   // Team state, metadata, diagnostics, and read-only views
   'hello', 'state', 'notices', 'avatar', 'models', 'efforts', 'providers',
   'usage', 'usage-summary', 'run-stats', 'update-check',

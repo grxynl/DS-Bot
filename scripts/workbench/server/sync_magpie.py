@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -158,15 +159,58 @@ def synchronize(magpie, profile_path, check_only=False):
         raise ValueError('Profile model catalog does not match Magpie')
 
 
+def synchronize_codex(magpie, codex_home, check_only=False):
+    """同步官方 Codex 模型目录，只补目录引用，不覆盖用户模型、权限或登录配置。"""
+    exported = subprocess.run([magpie, 'agent', 'config', 'codex', '--gateway',
+        GATEWAY.removesuffix('/v1'), '--key-env', KEY_REF, '--model', 'group/group',
+        '--version', '0.173.0', '--json'], capture_output=True, text=True, check=True, timeout=30)
+    document = json.loads(exported.stdout)
+    catalogs = [item for item in document.get('files', []) if item.get('path') == '.codex/magpie-models.json']
+    if document.get('agent') != 'codex' or len(catalogs) != 1:
+        raise ValueError('Invalid Codex catalog export')
+    catalog = catalogs[0]['content']
+    models = json.loads(catalog).get('models', [])
+    if not models or any(not model.get('slug') for model in models):
+        raise ValueError('Empty Codex catalog')
+    folder = Path(codex_home)
+    config_path = folder / 'config.toml'
+    original = config_path.read_text(encoding='utf-8')
+    if not re.search(r'^model_provider\s*=\s*"magpie"\s*$', original, re.M):
+        raise ValueError('Codex provider is not Magpie')
+    # 路径相对于 CODEX_HOME 解析，容器无需宿主机绝对路径。
+    updated = original if re.search(r'^model_catalog_json\s*=', original, re.M) else 'model_catalog_json = "magpie-models.json"\n' + original
+    if re.search(r'^model_catalog_json\s*=\s*"magpie-models.json"\s*$', updated, re.M) is None:
+        raise ValueError('Codex uses another catalog; preserve it')
+    changed = 0
+    for path, content in [(folder / 'magpie-models.json', catalog), (config_path, updated)]:
+        if path.exists() and path.read_text(encoding='utf-8') == content:
+            continue
+        changed += 1
+        if not check_only:
+            descriptor, temporary = tempfile.mkstemp(prefix='.models-', suffix='.tmp', dir=folder)
+            try:
+                with os.fdopen(descriptor, 'w', encoding='utf-8', newline='\n') as output:
+                    output.write(content)
+                os.chmod(temporary, path.stat().st_mode if path.exists() else 0o644)
+                os.replace(temporary, path)
+            finally:
+                if os.path.exists(temporary): os.unlink(temporary)
+    print(json.dumps({'codexModels': len(models), 'changedFiles': 0 if check_only else changed, 'pendingFiles': changed if check_only else 0}))
+    if check_only and changed:
+        raise ValueError('Codex catalog is not synchronized')
+
+
 def main():
     """单次同步供部署命令和systemd timer调用；失败只输出脱敏错误类别。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--magpie', default='/home/grx/.local/bin/magpie')
     parser.add_argument('--profile', default='/home/grx/deploy/ai-workbench/team-data/profiles/web/cordis.patch.yml')
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--codex-home', default='/home/grx/deploy/ai-workbench/team-data/codex')
     args = parser.parse_args()
     try:
         synchronize(args.magpie, args.profile, args.check)
+        synchronize_codex(args.magpie, args.codex_home, args.check)
     except Exception as error:
         print(json.dumps({'status': 'failed', 'errorType': type(error).__name__}), file=sys.stderr)
         return 1

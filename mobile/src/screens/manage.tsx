@@ -27,6 +27,8 @@ import { inkColor, radius, shadow, type as typeScale, useTheme, type Palette } f
 import type { Bot, Room, TeamState } from '../connection.ts'
 import { capabilityStatusText } from '../team/capabilities.ts'
 import { ModelMenu, ModelPicker } from './model-menu.tsx'
+import { PermissionSelect } from '../workbench/SettingsSelect.tsx'
+import { DirectoryBrowser } from '../workbench/DirectoryPicker.tsx'
 
 export const SHAPES = PICKER_SHAPES
 export const COLORS = ['black', 'brown', 'red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'violet', 'magenta', 'gray', 'aurora']
@@ -263,13 +265,13 @@ export function BotDetails({ route, navigation }: any) {
         {permissions?.options && permissions.options.length > 0 ? (
           <>
             <DetailTitle text={t('Permissions')} />
-            <PermissionPicker options={permissions.options} saved={bot.permission ?? permissions.defaultPreset} onPick={permission => void run('update-bot', { id: bot.id, permission })} />
+            <PermissionSelect options={permissions.options} value={bot.permission ?? permissions.defaultPreset} onPick={permission => void run('update-bot', { id: bot.id, permission })} />
           </>
         ) : null}
         <DetailTitle text={t('Working folder')} />
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Folder', { current: bot.workDir, onPick: 'bot', botId: bot.id })}
           style={[styles.dropdown, { backgroundColor: p.card, borderColor: p.line }]}>
-          <Text style={[typeScale.settingsRow, { color: p.ink, flex: 1 }]} numberOfLines={1}>{bot.workDir ? folderName(bot.workDir) : t('Team workspace')}</Text>
+          <Text style={[typeScale.settingsRow, { color: p.ink, flex: 1 }]}>{bot.workDir || '选择工作区目录（当前跟随设备）'}</Text>
           <Text style={{ color: p.ink3, fontSize: 12 }}>⌄</Text>
         </Pressable>
         {bot.instructions
@@ -280,7 +282,7 @@ export function BotDetails({ route, navigation }: any) {
         {team?.memory === false ? null : <MemorySummary bot={bot} onOpen={() => navigation.navigate('Memory', { id: bot.id, name: bot.name, group: false })} />}
         <UsageSummary bot={bot} onOpen={() => navigation.navigate('Usage', { botId: bot.id, name: bot.name, sessionId: bot.sessionId })} />
         <Text style={[typeScale.small, { color: p.ink3, padding: 16 }]}>所属设备：{deviceLabel(computer)}</Text>
-        <Row label="会话与归档" onPress={() => navigation.navigate('Conversations')} />
+        <Row label="此 Bot 的会话与归档" onPress={() => navigation.navigate('Conversations', { botId: bot.id })} />
         <ScheduleSummary bot={bot} onOpen={() => navigation.navigate('Schedules', { botId: bot.id, name: bot.name, sessionId: bot.sessionId })} />
       </ScrollView>
     </Screen>
@@ -300,33 +302,6 @@ function RoundButton({ label, onPress, children }: { label: string; onPress: () 
 function DetailTitle({ text }: { text: string }) {
   const { p } = useTheme()
   return <Text style={[typeScale.caption, { color: p.ink2, marginTop: 18, marginBottom: 8 }]}>{text}</Text>
-}
-
-const PRESET_LABELS: Record<string, string> = { 'read-only': 'Read only', 'workspace-write': 'Workspace', 'danger-full-access': 'Full access' }
-
-// The presets DeepSeek Harness offers, as one segmented choice (permission-picker.js);
-// a pick shows at once and the saved value catches up.
-function PermissionPicker({ options, saved, onPick }: { options: { value: string; name: string }[]; saved?: string; onPick: (value: string) => void }) {
-  const { p } = useTheme()
-  const [pending, setPending] = useState<string | null>(null)
-  useEffect(() => { if (pending === saved) setPending(null) }, [saved, pending])
-  const current = pending ?? saved
-  return (
-    <View style={[styles.segments, { backgroundColor: p.hover }]} accessibilityRole="radiogroup">
-      {options.map(option => {
-        const on = option.value === current
-        const danger = option.value === 'danger-full-access'
-        return (
-          <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { if (!on) { setPending(option.value); onPick(option.value) } }}
-            style={[styles.segment, on ? { backgroundColor: p.card } : null]}>
-            <Text style={[typeScale.small, { color: danger ? p.danger : on ? p.ink : p.ink2, fontWeight: on ? '500' : '400' }]} numberOfLines={1}>
-              {PRESET_LABELS[option.value] ? t(PRESET_LABELS[option.value]) : option.name}
-            </Text>
-          </Pressable>
-        )
-      })}
-    </View>
-  )
 }
 
 // memory-panel.js MemoryRow: how much the Bot keeps, and the way in.
@@ -492,8 +467,9 @@ export function BotEdit({ route, navigation }: any) {
         )}
         <BotCapabilities bot={bot} team={team} run={run} />
         <Section label={t('Bot')}>
+          <Row label="归档 Bot（保留对话）" hint="从列表收起，随时可以恢复；定时任务仍继续执行。" onPress={() => void run('set-flags', { id: bot.id, hidden: true }, () => openChat(navigation))} />
           {bot.private === true ? null : <Row label={t('Duplicate')} hint={t('A copy with the same job and model, and fresh memory.')} onPress={() => void run('duplicate-bot', { id: bot.id }, value => open({ kind: 'bot', id: (value as Bot).id }))} />}
-          <DangerRow label={t('Delete Bot')} confirm={t('Delete {name}?', { name: bot.name })} onConfirm={() => void run('delete-bot', { id: bot.id }, () => openChat(navigation))} />
+          <DangerRow label={t('Delete Bot')} confirm={`删除 ${bot.name}？执行和定时任务将停止，历史会话归档保留，Bot 身份不能恢复。只想收起请使用“归档 Bot”。`} onConfirm={() => void run('delete-bot', { id: bot.id }, () => openChat(navigation))} />
         </Section>
       </ScrollView>
     </Screen>
@@ -821,6 +797,7 @@ export function Memory({ route, navigation }: any) {
     <Screen title={name}>
       <BackRow title={t('Memory')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        <Text style={[typeScale.small, { color: p.ink2, margin: 18 }]}>记忆用于跨会话保留偏好、项目事实和约定，内容可编辑或删除。条数包含此 Bot 的记忆及它可见的团队共享记忆；不会把每条聊天都保存为记忆。</Text>
         {summary !== null ? <Text style={[typeScale.caption, { color: p.ink3, margin: 18 }]}>{summary}</Text> : null}
         <View style={[styles.card, { backgroundColor: p.card, borderColor: p.line, marginTop: 14 }]}>
           <View style={styles.row}>
@@ -833,7 +810,7 @@ export function Memory({ route, navigation }: any) {
         <Section label={t('{count} entries', { count: view?.entries?.length ?? 0 })}>
           {(view?.entries ?? []).map((entry, i) => {
             const by = entry.source === 'memory panel' ? t('by you') : entry.by ? t('by {name}', { name: entry.by }) : null
-            const meta = [entry.added, by].filter(Boolean).join(' · ')
+            const meta = [entry.scope === 'team' ? '团队共享' : isGroup ? '群记忆' : '此 Bot', entry.added, by, entry.source ? `来源：${entry.source}` : null].filter(Boolean).join(' · ')
             return (
               <Pressable key={i} accessibilityRole="button" onPress={() => setEditor({ index: i, scope: entry.scope, topic: entry.topic ?? '', text: entry.text })} style={styles.row}>
                 <View style={{ flex: 1 }}>
@@ -1015,91 +992,26 @@ export function Schedules({ route, navigation }: any) {
 
 export function Folder({ route, navigation }: any) {
   const { p } = useTheme()
-  const { call } = useTeam()
-  const { once, error, busy } = useWrite(navigation)
-  const [path, setPath] = useState(String(route.params?.current ?? ''))
-  const [listing, setListing] = useState<{ path: string; crumbs?: { path: string }[]; entries: { name: string; path: string }[]; truncated?: boolean } | null>(null)
-  const [recent, setRecent] = useState<{ path: string; title: string }[]>([])
-  // Whether the computer lists folders; unknown until `folders` answers. A computer whose
-  // folders are chosen in its own window (or that has no chooser) lists nothing, so there
-  // a path is typed or taken from the folders already known.
-  const [browsable, setBrowsable] = useState<boolean | null>(null)
-  const request = useRef(0)
-  const [listingError, setListingError] = useState<string | null>(null)
-  const load = (next: string) => {
-    const id = ++request.current
-    setPath(next)
-    setListing(null)
-    setListingError(null)
-    void call('folder-list', { path: next }).then(v => {
-      if (id !== request.current) return
-      const nextListing = v as NonNullable<typeof listing>
-      setListing(nextListing)
-      setPath(nextListing.path)
-    }).catch(failure => {
-      if (id === request.current) setListingError((failure as Error)?.message ?? String(failure))
-    })
+  const { call, refresh, computer } = useTeam()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const saving = useRef(false)
+  const choose = async (path: string, hostId: string) => {
+    if (saving.current || hostId !== computer?.hostDeviceId) return
+    saving.current = true
+    const endpoint = route.params?.onPick === 'room' ? 'update-room' : route.params?.onPick === 'team' ? 'team-workspace' : 'update-bot'
+    const payload = endpoint === 'team-workspace' ? { path } : { id: route.params?.roomId ?? route.params?.botId, workDir: path }
+    setBusy(true); setError(null)
+    try { await call(endpoint, payload); refresh?.(); navigation.goBack() }
+    catch (failure) { setError(String((failure as Error)?.message ?? failure)) }
+    finally { saving.current = false; setBusy(false) }
   }
-  useEffect(() => {
-    void call('folders').then(v => {
-      const info = v as { picker?: string | null; folders?: { path: string; title: string }[] } | null
-      setRecent(info?.folders ?? [])
-      // A host that does not say is asked to list, as before.
-      const browse = info?.picker === undefined || info?.picker === 'browse'
-      setBrowsable(browse)
-      if (browse) load(path)
-    }).catch(() => { setBrowsable(true); load(path) })
-  }, [])
-  const choose = (picked: string) => {
-    const target = route.params?.onPick === 'room' ? ['update-room', { id: route.params?.roomId, workDir: picked }]
-      : route.params?.onPick === 'team' ? ['team-workspace', { path: picked }]
-      : ['update-bot', { id: route.params?.botId, workDir: picked }]
-    void once(target[0] as string, target[1] as Record<string, unknown>, () => navigation.goBack())
-  }
-  const parent = listing?.crumbs && listing.crumbs.length > 1 ? listing.crumbs.at(-2) : undefined
-  const typed = path.trim()
-  return (
-    <Screen title="">
-      <BackRow title={t('Working folder')} onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-        {error ? <Text style={[typeScale.small, { color: p.danger, marginHorizontal: 18, marginTop: 10 }]}>{error}</Text> : null}
-        {listingError ? <View style={{ marginHorizontal: 18, marginTop: 10 }}>
-          <Text style={[typeScale.small, { color: p.danger }]}>{listingError}</Text>
-          {recent.length > 0 ? <Text style={[typeScale.small, { color: p.ink }]}>{t('Pick a folder from Folders.')}</Text> : null}
-        </View> : null}
-        {route.params?.onPick === 'room' ? (
-          <Section label={t('Folder')}>
-            <Row label={t("Each Bot's own folder")} disabled={busy} onPress={() => choose('')} />
-          </Section>
-        ) : null}
-        {recent.length > 0 ? (
-          <Section label={t('Folders')}>
-            {recent.map(folder => <Row key={folder.path} label={folder.title} value={folder.path} onPress={() => browsable === false ? setPath(folder.path) : load(folder.path)} />)}
-          </Section>
-        ) : null}
-        {browsable === false ? (
-          <Section label={t('Folder path')}>
-            <View style={styles.row}>
-              <TextInput style={[typeScale.settingsRow, { color: p.ink, flex: 1 }]} value={path} onChangeText={setPath}
-                placeholder={t('Full path of a folder')} placeholderTextColor={p.ink3} autoCapitalize="none" autoCorrect={false} />
-            </View>
-          </Section>
-        ) : (
-          <Section label={path || '/'}>
-            {parent ? <Row label={t('Up one level')} onPress={() => load(parent.path)} /> : null}
-            {(listing?.entries ?? []).map(entry => <Row key={entry.path} label={entry.name} onPress={() => load(entry.path)} />)}
-            {listing !== null && listing.entries.length === 0 ? <Row label={t('No folders inside.')} disabled /> : null}
-            {listing?.truncated ? <Row label={t('Some folders are not shown.')} disabled /> : null}
-          </Section>
-        )}
-        <View style={{ paddingHorizontal: 18, marginTop: 14 }}>
-          <Pressable accessibilityRole="button" disabled={typed === '' || busy} onPress={() => { if (typed !== '') choose(typed) }} style={({ pressed }) => [styles.cta, { backgroundColor: p.accent, opacity: typed === '' || busy ? 0.5 : pressed ? 0.85 : 1 }]}>
-            <Text style={[typeScale.settingsRow, { color: p.accentInk, fontWeight: '600' }]}>{t('Use this folder')}</Text>
-          </Pressable>
-        </View>
-      </ScrollView>
-    </Screen>
-  )
+  return <Screen title="工作区">
+    <BackRow title="工作区" onBack={() => navigation.goBack()} />
+    {error ? <Text accessibilityRole="alert" style={{ color: p.danger, padding: 16 }}>{error}</Text> : null}
+    {route.params?.onPick === 'room' ? <Row label="使用各 Bot 自己的目录" disabled={busy} onPress={() => void choose('', computer?.hostDeviceId ?? '')} /> : null}
+    <DirectoryBrowser key={computer?.hostDeviceId} initial={route.params?.current ?? ''} busy={busy} onPick={(path, hostId) => void choose(path, hostId)} />
+  </Screen>
 }
 
 // ------------------------------------------------------------ Usage

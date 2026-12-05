@@ -281,13 +281,16 @@ test('the host enforces a default-deny browser allowlist across every channel ro
     'secret-encrypt', 'secret-decrypt', 'secret-unlock', 'secret-store',
     'provider-models', 'provider-save', 'provider-detail', 'provider-add', 'provider-key', 'provider-remove',
     'im-add', 'im-update', 'im-remove', 'im-pair', 'im-unpair', 'im-chat', 'im-retry', 'im-login-start', 'im-login-wait',
-    'local-agents', 'local-agent-models', 'local-agent-refresh', 'local-agent-add', 'local-agent-update', 'local-agent-remove',
+    'local-agents', 'local-agent-refresh', 'local-agent-add', 'local-agent-update', 'local-agent-remove',
     'mail-account-add', 'mail-account-remove', 'mail-rule-set', 'mail-send-answer', 'mail-sign-in-code',
     ...computerRoutes,
     'future-unlisted-endpoint',
   ]
   for (const endpoint of mustDenyBrowser) {
     assert.equal(BROWSER_ALLOWED.has(endpoint), false, `${endpoint} must not be in BROWSER_ALLOWED`)
+  }
+  for (const endpoint of ['local-agent-models', 'conversation-archives', 'conversation-archive-read']) {
+    assert.equal(remoteAccessError({ deviceId: 'x', kind: 'browser' }, endpoint), undefined)
   }
   // Fail-closed checks when device lookup returns undefined or an unexpected kind.
   assert.deepEqual(remoteAccessError(undefined, 'state'), { code: 'bot/refused', message: 'This device is not paired', details: {} })

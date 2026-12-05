@@ -574,7 +574,7 @@ const TEAM_WITH_PART = {
 }
 
 test("deleting a Bot also stops its past parts' Sessions, where tasks can stay armed", async (t) => {
-  const { call, stop, archived } = start(TEAM_WITH_PART, { models: ['deepseek-v4-flash'] })
+  const { call, stop, archived, home } = start(TEAM_WITH_PART, { models: ['deepseek-v4-flash'] })
   t.after(stop)
   archived.length = 0
   assert.equal((await call('delete-bot', { id: 'w1' })).ok, true)
@@ -584,6 +584,11 @@ test("deleting a Bot also stops its past parts' Sessions, where tasks can stay a
     ['w1', { stopActivity: true }],
     ['w2', { stopActivity: true }],
   ])
+  const retained = (await call('conversation-archives', {})).value.archives.find(entry => entry.id === 'w1')
+  assert.equal(retained.name, 'Writer')
+  assert.deepEqual(retained.sessionIds, ['w1', 'w2'])
+  assert.deepEqual(JSON.parse(readFileSync(join(home, 'state.json'), 'utf8')).deletedBots[0], retained)
+  assert.equal((await call('conversation-archive-read', { botId: 'w1', sessionId: 'm1' })).ok, false)
 })
 
 test('an archive failure on delete is warned instead of passing silently', async (t) => {

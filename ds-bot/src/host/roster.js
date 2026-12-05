@@ -1467,6 +1467,7 @@ export function install(rt) {
       const current = rt.chatOf(id)
       // Questions and exchange turns are kept per Session, so every part of the chat is cleared.
       const parts = new Set([id, current, ...(bot.segments ?? []).map(segment => segment.sessionId), ...openSessions(bot)])
+      const retainedSessions = [...new Set([...parts, ...retiredTaskSessionIds(bot)].filter(Boolean))]
       // `archiving` stands until the archive's path is known: the memory may already be
       // there, and no region of its own closes it yet.
       const closedArchive = bot.private === true ? {
@@ -1481,6 +1482,10 @@ export function install(rt) {
         ? []
         : [...parts].map(part => rt.retainLocalAgentSession?.(part))
       try {
+        // 保留所属关系，不复制会话或凭据；删除后的只读历史只能访问这些已登记会话。
+        state.deletedBots = [...(state.deletedBots ?? []).filter(entry => entry.id !== id), {
+          id: bot.id, name: bot.name, deletedAt: Date.now(), sessionIds: retainedSessions,
+        }]
         if (closedArchive !== undefined) state.privateArchives = [...(state.privateArchives ?? []).filter(entry => entry.id !== id), closedArchive]
         delete state.bots[id]
         rt.forgetBotRequests?.(id)

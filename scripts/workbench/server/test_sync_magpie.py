@@ -2,10 +2,14 @@
 import copy
 import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from types import SimpleNamespace
 
 import yaml
 
-from sync_magpie import model_operations, parse_export, update_profile
+from sync_magpie import model_operations, parse_export, update_profile, synchronize_codex
 
 
 def export_document():
@@ -34,6 +38,22 @@ def export_document():
 
 
 class MagpieSyncTests(unittest.TestCase):
+    def test_codex_catalog_sync_keeps_model_permissions_and_rejects_other_catalog(self):
+        document = {'agent': 'codex', 'files': [{'path': '.codex/magpie-models.json',
+            'content': json.dumps({'models': [{'slug': 'group/group'}]})}]}
+        with TemporaryDirectory() as folder, patch('sync_magpie.subprocess.run', return_value=SimpleNamespace(stdout=json.dumps(document))):
+            config = Path(folder) / 'config.toml'
+            original = 'model_provider = "magpie"\nmodel = "custom/model"\nsandbox_mode = "read-only"\n'
+            config.write_text(original, encoding='utf-8')
+            synchronize_codex('magpie', folder)
+            self.assertTrue(config.read_text(encoding='utf-8').endswith(original))
+            self.assertEqual(json.loads((Path(folder) / 'magpie-models.json').read_text())['models'][0]['slug'], 'group/group')
+            synchronize_codex('magpie', folder, check_only=True)
+            config.write_text('model_catalog_json = "custom.json"\n' + original, encoding='utf-8')
+            before = config.read_text(encoding='utf-8')
+            with self.assertRaises(ValueError): synchronize_codex('magpie', folder)
+            self.assertEqual(config.read_text(encoding='utf-8'), before)
+
     def test_official_routes_keep_capabilities_without_importing_other_settings(self):
         result = parse_export(json.dumps(export_document()))
         self.assertEqual(set(result), {'magpie', 'magpie-responses'})

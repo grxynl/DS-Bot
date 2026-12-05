@@ -1,6 +1,6 @@
 # 发布增量只更新自有插件；DSH 与 Codex 继续使用固定版本。
-ARG BASE_IMAGE=ai-workbench-runtime:0.4.3-dsh0.2.2rc5
+ARG BASE_IMAGE=ai-workbench-runtime:0.4.5-dsh0.2.2rc5
 FROM ${BASE_IMAGE}
 # 持久 profile 使用同一路径安装；容器重建后也必须能解析该依赖。
-COPY ds-bot-0.4.5.tgz /opt/ds-bot/ai-workbench-0.4.5.tgz
-RUN DSH_HOME=/opt/dsh-template dsh plugin --profile web add /opt/ds-bot/ai-workbench-0.4.5.tgz
+COPY ds-bot-0.4.5.tgz /opt/ds-bot/ai-workbench-0.4.7.tgz
+RUN DSH_HOME=/opt/dsh-template dsh plugin --profile web add /opt/ds-bot/ai-workbench-0.4.7.tgz
